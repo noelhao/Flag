@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eagle Eye: World's Most Similar Flags Memory Match</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 3D 翻牌容器与动画 */
+        .perspective-1000 {
+            perspective: 1000px;
+        }
+
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped .card-inner,
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 1rem;
+        }
+
+        /* 牌背设计 */
+        .card-front {
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #334155;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+            transition: all 0.2s ease;
+        }
+
+        .card:hover:not(.flipped):not(.matched) .card-front {
+            border-color: #38bdf8;
+            transform: translateY(-2px);
+            box-shadow: 0 14px 20px -3px rgba(14, 165, 233, 0.25);
+        }
+
+        /* 牌面（国旗展示侧）设计 - 采用中性棋盘暗纹衬托各种比例与白色条纹 */
+        .card-back {
+            transform: rotateY(180deg);
+            background-color: #1e293b;
+            background-image: radial-gradient(#334155 1px, transparent 1px);
+            background-size: 12px 12px;
+            border: 2px solid #475569;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        .card.matched .card-back {
+            border-color: #10b981;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
+            background-color: #132a26;
+        }
+
+        .card.wrong-twin .card-back {
+            border-color: #f59e0b;
+            animation: shake 0.5s ease-in-out;
+        }
+
+        .card.wrong-normal .card-back {
+            border-color: #ef4444;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: rotateY(180deg) translateX(0); }
+            20%, 60% { transform: rotateY(180deg) translateX(-6px); }
+            40%, 80% { transform: rotateY(180deg) translateX(6px); }
+        }
+
+        /* 国旗画框外阴影与比例标尺感 */
+        .flag-wrapper {
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.22);
+            transition: transform 0.3s ease;
+        }
+
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-3 sm:p-6 md:p-8">
+
+    <!-- Top Header & Controls -->
+    <header class="max-w-4xl w-full mx-auto mb-4 sm:mb-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-slate-800/80 backdrop-blur-md border border-slate-700/80 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div>
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 border border-sky-500/30">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"></path>
+                        </svg>
+                    </span>
+                    <h1 class="text-xl sm:text-2xl font-black tracking-tight bg-gradient-to-r from-white via-slate-200 to-sky-400 bg-clip-text text-transparent">
+                        World's Most Similar Flags · Memory Match
+                    </h1>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                    4 lookalike twin pairs (16 cards) rendered with authentic aspect ratios (4:5 / 2:3 / 1:2) &amp; official hex colors
+                </p>
+            </div>
+
+            <!-- Mode Switch & Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2.5">
+                <!-- Game Mode Selector -->
+                <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-700">
+                    <button id="mode-normal-btn" onclick="setGameMode('normal')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-600 text-white shadow">
+                        🌱 Normal Mode (Show Labels)
+                    </button>
+                    <button id="mode-hard-btn" onclick="setGameMode('hard')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white">
+                        🔥 Hardcore Mode (Flags Only)
+                    </button>
+                </div>
+
+                <!-- Sound Toggle -->
+                <button id="sound-btn" onclick="toggleSound()" title="Toggle Sound Effects" class="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+                    <svg id="sound-on-icon" class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                    </svg>
+                    <svg id="sound-off-icon" class="w-5 h-5 text-slate-500 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path>
+                    </svg>
+                </button>
+
+                <!-- Shuffle / Restart -->
+                <button onclick="resetGame()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-emerald-900/30 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                    </svg>
+                    <span>Shuffle &amp; Restart</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Stats Dashboard -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 mt-3">
+            <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-2.5 sm:p-3 flex flex-col items-center justify-center">
+                <span class="text-[11px] sm:text-xs text-slate-400 font-medium">Moves</span>
+                <span id="stat-moves" class="text-lg sm:text-2xl font-extrabold text-white font-mono mt-0.5">0</span>
+            </div>
+            <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-2.5 sm:p-3 flex flex-col items-center justify-center">
+                <span class="text-[11px] sm:text-xs text-slate-400 font-medium">Timer</span>
+                <span id="stat-timer" class="text-lg sm:text-2xl font-extrabold text-sky-400 font-mono mt-0.5">00:00</span>
+            </div>
+            <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-2.5 sm:p-3 flex flex-col items-center justify-center">
+                <span class="text-[11px] sm:text-xs text-slate-400 font-medium">Matched Pairs</span>
+                <div class="flex items-baseline gap-1 mt-0.5">
+                    <span id="stat-matches" class="text-lg sm:text-2xl font-extrabold text-emerald-400 font-mono">0</span>
+                    <span class="text-xs sm:text-sm text-slate-400 font-mono">/ 8</span>
+                </div>
+            </div>
+            <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-2.5 sm:p-3 flex flex-col items-center justify-center">
+                <span class="text-[11px] sm:text-xs text-slate-400 font-medium">Twin Traps</span>
+                <span id="stat-traps" class="text-lg sm:text-2xl font-extrabold text-amber-400 font-mono mt-0.5">0</span>
+            </div>
+            <button onclick="toggleCheatSheet()" class="col-span-2 sm:col-span-1 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/40 rounded-xl p-2.5 sm:p-3 flex flex-col items-center justify-center transition group cursor-pointer">
+                <span class="text-[11px] sm:text-xs text-amber-300 font-medium flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                    </svg>
+                    Flag Reference Guide
+                </span>
+                <span class="text-xs font-bold text-amber-400 group-hover:underline mt-1">Show / Hide Specs</span>
+            </button>
+        </div>
+
+        <!-- Live Feedback Banner (Twin Trap alerts & Match facts) -->
+        <div id="toast-banner" class="mt-3 min-h-[48px] rounded-xl px-4 py-2.5 bg-slate-800/90 border border-slate-700 flex items-center justify-between gap-3 transition-all duration-300">
+            <div class="flex items-center gap-2.5 text-xs sm:text-sm text-slate-300">
+                <span id="toast-badge" class="px-2 py-0.5 rounded text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">
+                    Ready
+                </span>
+                <span id="toast-text">Click any card to flip! Pay close attention to each flag's aspect ratio and subtle color differences.</span>
+            </div>
+            <span id="mode-indicator" class="text-[11px] text-slate-400 hidden sm:inline shrink-0">Active: Normal Mode</span>
+        </div>
+    </header>
+
+    <!-- Main Game Area: 4x4 Grid -->
+    <main class="max-w-4xl w-full mx-auto flex-1 flex flex-col justify-center">
+        <div id="game-grid" class="grid grid-cols-4 gap-2.5 sm:gap-4 w-full aspect-[4/4.2] sm:aspect-[16/11] max-h-[620px]">
+            <!-- 16 cards dynamically rendered via JS -->
+        </div>
+
+        <!-- Collapsible Flag Reference Guide (Cheat Sheet) -->
+        <section id="cheat-sheet" class="hidden mt-6 bg-slate-800/95 border border-amber-500/40 rounded-2xl p-4 sm:p-6 shadow-2xl transition-all">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-700">
+                <div class="flex items-center gap-2">
+                    <span class="text-amber-400 text-lg">🔍</span>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Flag Reference Guide · How to Spot the 4 Twin Pairs</h2>
+                </div>
+                <button onclick="toggleCheatSheet()" class="text-xs sm:text-sm text-slate-400 hover:text-white px-2.5 py-1 rounded-lg bg-slate-700/60">
+                    Close Guide ✕
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm">
+                <!-- Pair 1: Romania vs Chad -->
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-sky-400">Pair 1: Blue-Yellow-Red Vertical Tricolor (Both 2:3)</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">99% Identical</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 items-center bg-slate-800/60 p-3 rounded-lg">
+                        <div class="flex flex-col items-center">
+                            <div id="preview-ro" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">Romania (2:3)</span>
+                            <span class="text-[11px] text-sky-300">Brighter Cobalt (#002B7F)</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div id="preview-td" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">Chad (2:3)</span>
+                            <span class="text-[11px] text-indigo-300">Darker Indigo (#002664)</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-400 text-xs leading-relaxed">
+                        💡 <strong class="text-slate-200">Key Difference:</strong> Inspect the left blue stripe. Romania uses a brighter Cobalt Blue (#002B7F), whereas Chad uses a noticeably darker Indigo Blue (#002664) and a deeper red (#C60C30).
+                    </p>
+                </div>
+
+                <!-- Pair 2: Monaco vs Indonesia -->
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-emerald-400">Pair 2: Red-over-White Horizontal Bicolor</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">98% Identical</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 items-center bg-slate-800/60 p-3 rounded-lg">
+                        <div class="flex flex-col items-center">
+                            <div id="preview-mc" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">Monaco (4:5)</span>
+                            <span class="text-[11px] text-amber-300">Squarish · #CE1126 Red</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div id="preview-id" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">Indonesia (2:3)</span>
+                            <span class="text-[11px] text-rose-300">Wider · #FF0000 Pure Red</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-400 text-xs leading-relaxed">
+                        💡 <strong class="text-slate-200">Key Difference:</strong> Compare the width! Monaco has a compact, squarish 4:5 aspect ratio with a slightly deeper crimson red (#CE1126). Indonesia has a wider 2:3 ratio and bright pure red (#FF0000).
+                    </p>
+                </div>
+
+                <!-- Pair 3: Ireland vs Ivory Coast -->
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-amber-400">Pair 3: Green-White-Orange Mirror Tricolors</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">95% Identical</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 items-center bg-slate-800/60 p-3 rounded-lg">
+                        <div class="flex flex-col items-center">
+                            <div id="preview-ie" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">Ireland (1:2)</span>
+                            <span class="text-[11px] text-emerald-300">Green First · Wide 1:2</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div id="preview-ci" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">Ivory Coast (2:3)</span>
+                            <span class="text-[11px] text-orange-300">Orange First · Standard 2:3</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-400 text-xs leading-relaxed">
+                        💡 <strong class="text-slate-200">Key Difference:</strong> Ireland ("The Emerald Isle") starts with Green (#169B62) at the hoist and has a long 1:2 ratio. Ivory Coast (Côte d'Ivoire) starts with Orange (#F77F00) on the left and uses a shorter 2:3 ratio.
+                    </p>
+                </div>
+
+                <!-- Pair 4: Australia vs New Zealand -->
+                <div class="bg-slate-900/80 border border-slate-700/80 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                    <div class="flex items-center justify-between">
+                        <span class="font-bold text-purple-400">Pair 4: Southern Cross Blue Ensigns (Both 1:2)</span>
+                        <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">90% Identical</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3 items-center bg-slate-800/60 p-3 rounded-lg">
+                        <div class="flex flex-col items-center">
+                            <div id="preview-au" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">Australia (1:2)</span>
+                            <span class="text-[11px] text-slate-300">6 Pure White Stars</span>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <div id="preview-nz" class="h-12 flex items-center justify-center"></div>
+                            <span class="font-bold text-white mt-2">New Zealand (1:2)</span>
+                            <span class="text-[11px] text-rose-300">4 Red Stars w/ White Trim</span>
+                        </div>
+                    </div>
+                    <p class="text-slate-400 text-xs leading-relaxed">
+                        💡 <strong class="text-slate-200">Key Difference:</strong> Australia has 6 pure white stars (including a large 7-pointed Commonwealth Star under the Union Jack). New Zealand has no star in the lower-left and features 4 red 5-pointed stars with white borders.
+                    </p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer Tip -->
+    <footer class="max-w-4xl w-full mx-auto mt-6 text-center text-xs text-slate-500">
+        Pro Tip: In <span class="text-slate-300 font-semibold">Hardcore Mode</span>, country names and aspect ratio badges remain hidden until you match a pair—and flipping lookalike twins triggers a <span class="text-amber-400 font-semibold">Twin Trap!</span> comparison alert.
+    </footer>
+
+    <!-- Victory Modal -->
+    <div id="win-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-800 border-2 border-emerald-500/60 rounded-3xl max-w-md w-full p-6 sm:p-8 text-center shadow-2xl transform transition-all">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-3xl mb-4">
+                🏆
+            </div>
+            <h2 class="text-2xl font-black text-white">Victory! Eagle Eye Master!</h2>
+            <p id="win-subtitle" class="text-sm text-slate-300 mt-1">You successfully distinguished the world's 8 most confusing flags!</p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-6 bg-slate-900/90 p-4 rounded-2xl border border-slate-700">
+                <div>
+                    <div class="text-xs text-slate-400">Moves</div>
+                    <div id="modal-moves" class="text-xl font-black text-white font-mono mt-1">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-400">Time</div>
+                    <div id="modal-time" class="text-xl font-black text-sky-400 font-mono mt-1">00:00</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-400">Twin Traps</div>
+                    <div id="modal-traps" class="text-xl font-black text-amber-400 font-mono mt-1">0</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-400">Rank</div>
+                    <div id="modal-rating" class="text-base font-black text-emerald-400 mt-1.5">SSS</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button onclick="closeWinModalAndPlay('normal')" class="flex-1 py-3 px-4 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition">
+                    🌱 Play Again (Normal)
+                </button>
+                <button onclick="closeWinModalAndPlay('hard')" class="flex-1 py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-rose-500 hover:from-amber-400 hover:to-rose-400 text-white font-bold text-sm shadow-lg transition">
+                    🔥 Play Hardcore Mode
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Helper function to calculate exact polygon points for multi-pointed stars
+         * Used for Australia's 7-pointed & 5-pointed stars and New Zealand's 5-pointed bordered stars
+         */
+        function generateStarPoints(cx, cy, spikes, outerR, innerR) {
+            let points = [];
+            const step = Math.PI / spikes;
+            let angle = -Math.PI / 2; // 顶点朝正上方
+            for (let i = 0; i < spikes * 2; i++) {
+                const r = (i % 2 === 0) ? outerR : innerR;
+                const x = cx + Math.cos(angle) * r;
+                const y = cy + Math.sin(angle) * r;
+                points.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+                angle += step;
+            }
+            return points.join(' ');
+        }
+
+        /**
+         * 生成左上角英国米字旗 (Union Jack) 的通用 SVG 片段
+         * 放置在 viewBox 左上象限 (0,0) 到 (60,30)
+         */
+        function getUnionJackDefsAndGroup(clipId, baseBlue) {
+            return `
+                <defs>
+                    <clipPath id="${clipId}">
+                        <rect x="0" y="0" width="60" height="30"/>
+                    </clipPath>
+                </defs>
+                <g clip-path="url(#${clipId})">
+                    <rect x="0" y="0" width="60" height="30" fill="${baseBlue}"/>
+                    <!-- 白色圣安德鲁斜十字 -->
+                    <path d="M0,0 L60,30 M60,0 L0,30" stroke="#FFFFFF" stroke-width="6"/>
+                    <!-- 红色圣帕特里克斜十字 (做了视觉交错偏移还原度) -->
+                    <path d="M0,0 L30,15 M60,0 L30,15 M0,30 L30,15 M60,30 L30,15" stroke="#CC142B" stroke-width="2.4"/>
+                    <!-- 白色圣乔治正十字白底 -->
+                    <path d="M30,0 V30 M0,15 H60" stroke="#FFFFFF" stroke-width="10"/>
+                    <!-- 红色圣乔治正十字 -->
+                    <path d="M30,0 V30 M0,15 H60" stroke="#CC142B" stroke-width="6"/>
+                </g>
+            `;
+        }
+
+        /**
+         * Core database of the 8 most similar national flags (4 twin pairs)
+         * Aspect ratios rendered with uniform height inside each card:
+         * - 4:5 (Monaco) -> width/height = 1.25
+         * - 2:3 (Romania, Chad, Indonesia, Ivory Coast) -> width/height = 1.5
+         * - 1:2 (Ireland, Australia, New Zealand) -> width/height = 2.0
+         */
+        const FLAGS_DATA = [
+            {
+                id: 'ro',
+                name: 'Romania',
+                twinId: 'td',
+                ratioText: '2:3',
+                aspectRatio: 1.5,
+                featureHint: 'Bright Cobalt #002B7F',
+                twinCompareTip: 'Twin Trap! You flipped ROMANIA and CHAD (both 2:3). Compare the left blue stripe: Romania uses a brighter Cobalt Blue (#002B7F), while Chad uses a darker Indigo Blue (#002664)!',
+                matchSuccessTip: 'Matched! [Romania · 2:3] Features a brighter Cobalt Blue (#002B7F) on the hoist side alongside #FCD116 yellow and #CE1126 red.',
+                renderSVG: (uid) => `
+                    <svg viewBox="0 0 300 200" class="w-full h-full block">
+                        <rect x="0" y="0" width="100" height="200" fill="#002B7F"/>
+                        <rect x="100" y="0" width="100" height="200" fill="#FCD116"/>
+                        <rect x="200" y="0" width="100" height="200" fill="#CE1126"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'td',
+                name: 'Chad',
+                twinId: 'ro',
+                ratioText: '2:3',
+                aspectRatio: 1.5,
+                featureHint: 'Dark Indigo #002664',
+                twinCompareTip: 'Twin Trap! You flipped CHAD and ROMANIA (both 2:3). Look closely at the left stripe: Chad uses a deep Indigo Blue (#002664), whereas Romania uses a brighter Cobalt Blue (#002B7F)!',
+                matchSuccessTip: 'Matched! [Chad · 2:3] Central African nation whose left stripe is a deep Indigo Blue (#002664) paired with #FECB00 yellow and #C60C30 red.',
+                renderSVG: (uid) => `
+                    <svg viewBox="0 0 300 200" class="w-full h-full block">
+                        <rect x="0" y="0" width="100" height="200" fill="#002664"/>
+                        <rect x="100" y="0" width="100" height="200" fill="#FECB00"/>
+                        <rect x="200" y="0" width="100" height="200" fill="#C60C30"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'mc',
+                name: 'Monaco',
+                twinId: 'id',
+                ratioText: '4:5 Squarish',
+                aspectRatio: 1.25,
+                featureHint: 'Compact · #CE1126 Red',
+                twinCompareTip: 'Twin Trap! You flipped MONACO and INDONESIA! Both are red over white, but Monaco has a compact, squarish 4:5 aspect ratio (#CE1126), while Indonesia is wider at 2:3 (#FF0000)!',
+                matchSuccessTip: 'Matched! [Monaco · 4:5] Distinguished by its squarish 4:5 aspect ratio and slightly deeper crimson red (#CE1126) top half.',
+                renderSVG: (uid) => `
+                    <svg viewBox="0 0 250 200" class="w-full h-full block">
+                        <rect x="0" y="0" width="250" height="100" fill="#CE1126"/>
+                        <rect x="0" y="100" width="250" height="100" fill="#FFFFFF"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'id',
+                name: 'Indonesia',
+                twinId: 'mc',
+                ratioText: '2:3 Wider',
+                aspectRatio: 1.5,
+                featureHint: 'Wider · #FF0000 Red',
+                twinCompareTip: 'Twin Trap! You flipped INDONESIA and MONACO! Notice the flag width: Indonesia has a wider 2:3 rectangle and bright pure red (#FF0000), whereas Monaco is a squarish 4:5 (#CE1126)!',
+                matchSuccessTip: 'Matched! [Indonesia · 2:3] Wider than Monaco with a 2:3 aspect ratio and a vibrant pure red (#FF0000) top band.',
+                renderSVG: (uid) => `
+                    <svg viewBox="0 0 300 200" class="w-full h-full block">
+                        <rect x="0" y="0" width="300" height="100" fill="#FF0000"/>
+                        <rect x="0" y="100" width="300" height="100" fill="#FFFFFF"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'ie',
+                name: 'Ireland',
+                twinId: 'ci',
+                ratioText: '1:2 Long',
+                aspectRatio: 2.0,
+                featureHint: 'Green-White-Orange',
+                twinCompareTip: 'Twin Trap! You flipped IRELAND and IVORY COAST! Ireland starts with Green (#169B62) on the left and has a wide 1:2 ratio; Ivory Coast starts with Orange (#F77F00) and is 2:3!',
+                matchSuccessTip: 'Matched! [Ireland · 1:2] The Emerald Isle leads with Green (#169B62) at the hoist and features an elongated 1:2 aspect ratio.',
+                renderSVG: (uid) => `
+                    <svg viewBox="0 0 400 200" class="w-full h-full block">
+                        <rect x="0" y="0" width="133.33" height="200" fill="#169B62"/>
+                        <rect x="133.33" y="0" width="133.34" height="200" fill="#FFFFFF"/>
+                        <rect x="266.67" y="0" width="133.33" height="200" fill="#FF883E"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'ci',
+                name: 'Ivory Coast',
+                twinId: 'ie',
+                ratioText: '2:3 Standard',
+                aspectRatio: 1.5,
+                featureHint: 'Orange-White-Green',
+                twinCompareTip: 'Twin Trap! You flipped IVORY COAST and IRELAND! Ivory Coast (Côte d\'Ivoire) runs Orange-White-Green with a 2:3 ratio—the reverse of Ireland\'s Green-White-Orange (1:2)!',
+                matchSuccessTip: 'Matched! [Ivory Coast / Côte d\'Ivoire · 2:3] Leads with Orange (#F77F00) on the left and has a standard 2:3 aspect ratio.',
+                renderSVG: (uid) => `
+                    <svg viewBox="0 0 300 200" class="w-full h-full block">
+                        <rect x="0" y="0" width="100" height="200" fill="#F77F00"/>
+                        <rect x="100" y="0" width="100" height="200" fill="#FFFFFF"/>
+                        <rect x="200" y="0" width="100" height="200" fill="#009E60"/>
+                    </svg>
+                `
+            },
+            {
+                id: 'au',
+                name: 'Australia',
+                twinId: 'nz',
+                ratioText: '1:2 · 6 White Stars',
+                aspectRatio: 2.0,
+                featureHint: '6 Pure White Stars',
+                twinCompareTip: 'Twin Trap! You flipped AUSTRALIA and NEW ZEALAND! Australia has 6 pure white stars (including the large 7-pointed Commonwealth Star at bottom-left); New Zealand has 4 red stars with white borders!',
+                matchSuccessTip: 'Matched! [Australia · 1:2] Royal Blue (#00008B) ensign with 6 pure white stars: the large 7-pointed Commonwealth Star plus 5 Southern Cross stars.',
+                renderSVG: (uid) => {
+                    const fedStar = generateStarPoints(30, 45, 7, 9, 4);
+                    const scBottom = generateStarPoints(90, 50, 7, 4.3, 1.9);
+                    const scTop = generateStarPoints(90, 10, 7, 4.3, 1.9);
+                    const scLeft = generateStarPoints(76, 26.5, 7, 4.3, 1.9);
+                    const scRight = generateStarPoints(102, 22.5, 7, 4.3, 1.9);
+                    const scSmall = generateStarPoints(95.5, 34, 5, 2.6, 1.1);
+                    return `
+                        <svg viewBox="0 0 120 60" class="w-full h-full block">
+                            <rect x="0" y="0" width="120" height="60" fill="#00008B"/>
+                            ${getUnionJackDefsAndGroup('uj-au-' + uid, '#00008B')}
+                            <polygon points="${fedStar}" fill="#FFFFFF"/>
+                            <polygon points="${scBottom}" fill="#FFFFFF"/>
+                            <polygon points="${scTop}" fill="#FFFFFF"/>
+                            <polygon points="${scLeft}" fill="#FFFFFF"/>
+                            <polygon points="${scRight}" fill="#FFFFFF"/>
+                            <polygon points="${scSmall}" fill="#FFFFFF"/>
+                        </svg>
+                    `;
+                }
+            },
+            {
+                id: 'nz',
+                name: 'New Zealand',
+                twinId: 'au',
+                ratioText: '1:2 · 4 Red Stars',
+                aspectRatio: 2.0,
+                featureHint: '4 Red Stars w/ Trim',
+                twinCompareTip: 'Twin Trap! You flipped NEW ZEALAND and AUSTRALIA! New Zealand has NO star under the Union Jack and features 4 red 5-pointed stars with white borders, unlike Australia\'s 6 white stars!',
+                matchSuccessTip: 'Matched! [New Zealand · 1:2] Blue (#00247D) ensign featuring 4 red 5-pointed Southern Cross stars with white borders and an empty lower-left quadrant.',
+                renderSVG: (uid) => {
+                    const stars = [
+                        { x: 90, y: 12, rOut: 4.8, rIn: 1.9, redOut: 3.3, redIn: 1.3 },
+                        { x: 90, y: 48, rOut: 5.2, rIn: 2.0, redOut: 3.6, redIn: 1.4 },
+                        { x: 77, y: 28, rOut: 4.8, rIn: 1.9, redOut: 3.3, redIn: 1.3 },
+                        { x: 102, y: 24, rOut: 4.4, rIn: 1.7, redOut: 3.0, redIn: 1.2 }
+                    ];
+                    const starsMarkup = stars.map(s => {
+                        const whitePoly = generateStarPoints(s.x, s.y, 5, s.rOut, s.rIn);
+                        const redPoly = generateStarPoints(s.x, s.y, 5, s.redOut, s.redIn);
+                        return `
+                            <polygon points="${whitePoly}" fill="#FFFFFF"/>
+                            <polygon points="${redPoly}" fill="#CC142B"/>
+                        `;
+                    }).join('');
+                    return `
+                        <svg viewBox="0 0 120 60" class="w-full h-full block">
+                            <rect x="0" y="0" width="120" height="60" fill="#00247D"/>
+                            ${getUnionJackDefsAndGroup('uj-nz-' + uid, '#00247D')}
+                            ${starsMarkup}
+                        </svg>
+                    `;
+                }
+            }
+        ];
+
+        // Global Game State
+        let gameMode = 'normal'; // 'normal' (Show Labels) | 'hard' (Flags Only)
+        let deck = [];
+        let flippedCards = [];
+        let matchedCount = 0;
+        let moves = 0;
+        let twinTrapsCount = 0;
+        let timerSeconds = 0;
+        let timerInterval = null;
+        let isGameStarted = false;
+        let isLocked = false;
+        let soundEnabled = true;
+
+        // Tone.js 合成音效生成器
+        let synth = null;
+        function playSound(type) {
+            if (!soundEnabled || typeof Tone === 'undefined') return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.context.resume();
+                }
+                if (!synth) {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'triangle' },
+                        envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+                    }).toDestination();
+                    synth.volume.value = -8;
+                }
+                const now = Tone.now();
+                if (type === 'flip') {
+                    synth.triggerAttackRelease('C5', '32n', now);
+                } else if (type === 'match') {
+                    synth.triggerAttackRelease(['E5', 'G5', 'C6'], '16n', now);
+                } else if (type === 'twin-miss') {
+                    synth.triggerAttackRelease('F4', '16n', now);
+                    synth.triggerAttackRelease('E4', '12n', now + 0.12);
+                } else if (type === 'miss') {
+                    synth.triggerAttackRelease('D4', '16n', now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+                    synth.triggerAttackRelease(['D5', 'F5', 'A5'], '16n', now + 0.15);
+                    synth.triggerAttackRelease(['E5', 'G5', 'C6'], '8n', now + 0.3);
+                }
+            } catch (e) {
+                // 忽略音频上下文限制报错
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-on-icon').classList.toggle('hidden', !soundEnabled);
+            document.getElementById('sound-off-icon').classList.toggle('hidden', soundEnabled);
+        }
+
+        /**
+         * 根据国旗真实长宽比计算在卡片中展示的最佳像素宽高
+         * 保证高度一致，从而直观展现 4:5 (偏方)、2:3 (标准)、1:2 (修长) 的宽度差异
+         */
+        function getFlagBoxStyle(aspectRatio, baseHeightPx = 56) {
+            const widthPx = Math.round(baseHeightPx * aspectRatio);
+            return `width: ${widthPx}px; height: ${baseHeightPx}px;`;
+        }
+
+        /**
+         * 初始化小抄图鉴中的静态预览国旗
+         */
+        function renderCheatSheetPreviews() {
+            FLAGS_DATA.forEach(flag => {
+                const container = document.getElementById(`preview-${flag.id}`);
+                if (container) {
+                    const style = getFlagBoxStyle(flag.aspectRatio, 40);
+                    container.innerHTML = `
+                        <div class="flag-wrapper rounded-sm overflow-hidden" style="${style}">
+                            ${flag.renderSVG('cheat-' + flag.id)}
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        /**
+         * 洗牌算法 (Fisher-Yates)
+         */
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        /**
+         * 更新顶部动态消息横幅
+         */
+        function updateToast(badgeText, messageText, theme = 'info') {
+            const banner = document.getElementById('toast-banner');
+            const badge = document.getElementById('toast-badge');
+            const text = document.getElementById('toast-text');
+
+            badge.textContent = badgeText;
+            text.textContent = messageText;
+
+            banner.className = 'mt-3 min-h-[48px] rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 transition-all duration-300 border ';
+            badge.className = 'px-2 py-0.5 rounded text-xs font-bold shrink-0 border ';
+
+            if (theme === 'success') {
+                banner.className += 'bg-emerald-950/60 border-emerald-500/50';
+                badge.className += 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+            } else if (theme === 'twin-warning') {
+                banner.className += 'bg-amber-950/70 border-amber-500/60';
+                badge.className += 'bg-amber-500/25 text-amber-300 border-amber-500/50';
+            } else {
+                banner.className += 'bg-slate-800/90 border-slate-700';
+                badge.className += 'bg-sky-500/20 text-sky-300 border-sky-500/30';
+            }
+        }
+
+        /**
+         * Switch between Normal Mode and Hardcore Mode
+         */
+        function setGameMode(mode) {
+            if (gameMode === mode) return;
+            gameMode = mode;
+
+            const normalBtn = document.getElementById('mode-normal-btn');
+            const hardBtn = document.getElementById('mode-hard-btn');
+            const indicator = document.getElementById('mode-indicator');
+
+            if (mode === 'normal') {
+                normalBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-sky-600 text-white shadow';
+                hardBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                indicator.textContent = 'Active: Normal Mode';
+            } else {
+                hardBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-rose-600 text-white shadow';
+                normalBtn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-400 hover:text-white';
+                indicator.textContent = 'Active: Hardcore Mode';
+            }
+
+            resetGame();
+        }
+
+        /**
+         * Timer utilities (formatTime, startTimer, stopTimer)
+         */
+        function formatTime(sec) {
+            const m = String(Math.floor(sec / 60)).padStart(2, '0');
+            const s = String(sec % 60).padStart(2, '0');
+            return `${m}:${s}`;
+        }
+
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                document.getElementById('stat-timer').textContent = formatTime(timerSeconds);
+            }, 1000);
+        }
+
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+
+        /**
+         * Render the 4x4 grid of 16 flag cards
+         */
+        function renderGrid() {
+            const grid = document.getElementById('game-grid');
+            grid.innerHTML = '';
+
+            deck.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                cardEl.className = `card perspective-1000 cursor-pointer w-full h-full ${card.isFlipped ? 'flipped' : ''} ${card.isMatched ? 'matched' : ''}`;
+                cardEl.dataset.index = index;
+                cardEl.onclick = () => onCardClick(index);
+
+                // Responsive flag sizing that preserves true aspect ratios (4:5, 2:3, 1:2)
+                const isMobile = window.innerWidth < 640;
+                const baseHeight = isMobile ? 42 : 62;
+                const flagStyle = getFlagBoxStyle(card.aspectRatio, baseHeight);
+
+                // Hide country name & ratio in Hardcore Mode until the pair is matched
+                const showLabel = (gameMode === 'normal') || card.isMatched;
+
+                cardEl.innerHTML = `
+                    <div class="card-inner">
+                        <!-- Card Front (Unflipped Back Design) -->
+                        <div class="card-face card-front flex flex-col items-center justify-center p-2">
+                            <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-slate-800/90 border border-slate-600/80 flex items-center justify-center text-sky-400 shadow-inner">
+                                <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                </svg>
+                            </div>
+                            <span class="text-[10px] sm:text-xs font-mono text-slate-400 mt-1.5 tracking-widest">#${String(index + 1).padStart(2, '0')}</span>
+                        </div>
+
+                        <!-- Card Back (Flag Display Side) -->
+                        <div class="card-face card-back flex flex-col items-center justify-between p-2 sm:p-3">
+                            <div class="w-full flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                                <span>#${String(index + 1).padStart(2, '0')}</span>
+                                <span id="ratio-${index}" class="px-1.5 py-0.5 rounded bg-slate-900/90 text-slate-300 border border-slate-700 ${showLabel ? '' : 'opacity-0'} transition-opacity duration-300">
+                                    ${card.ratioText}
+                                </span>
+                            </div>
+
+                            <!-- Authentic Aspect Ratio Flag Frame -->
+                            <div class="flex-1 flex items-center justify-center w-full my-0.5">
+                                <div class="flag-wrapper rounded-[3px] overflow-hidden" style="${flagStyle}">
+                                    ${card.renderSVG('card-' + index)}
+                                </div>
+                            </div>
+
+                            <!-- Country Name & Feature Badge -->
+                            <div id="label-${index}" class="w-full text-center transition-opacity duration-300 ${showLabel ? 'opacity-100' : 'opacity-0'}">
+                                <div class="text-xs sm:text-sm font-extrabold text-white leading-tight truncate">${card.name}</div>
+                                <div class="text-[10px] text-sky-300/90 truncate hidden sm:block">${card.featureHint}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                grid.appendChild(cardEl);
+            });
+        }
+
+        /**
+         * Handle Card Click & Flip Logic
+         */
+        function onCardClick(index) {
+            if (isLocked) return;
+            const cardData = deck[index];
+            if (cardData.isFlipped || cardData.isMatched) return;
+
+            if (!isGameStarted) {
+                isGameStarted = true;
+                startTimer();
+            }
+
+            playSound('flip');
+            cardData.isFlipped = true;
+
+            const grid = document.getElementById('game-grid');
+            const cardEl = grid.children[index];
+            cardEl.classList.add('flipped');
+
+            flippedCards.push({ index, cardData, cardEl });
+
+            if (flippedCards.length === 2) {
+                moves++;
+                document.getElementById('stat-moves').textContent = moves;
+                checkMatch();
+            }
+        }
+
+        /**
+         * Check if the two flipped cards match, or if they trigger a "Twin Trap!" alert
+         */
+        function checkMatch() {
+            isLocked = true;
+            const [first, second] = flippedCards;
+
+            // Case 1: Identical country -> Match!
+            if (first.cardData.id === second.cardData.id) {
+                setTimeout(() => {
+                    playSound('match');
+                    first.cardData.isMatched = true;
+                    second.cardData.isMatched = true;
+
+                    first.cardEl.classList.add('matched');
+                    second.cardEl.classList.add('matched');
+
+                    // Reveal country name & aspect ratio badge in Hardcore Mode once matched
+                    if (gameMode === 'hard') {
+                        document.getElementById(`label-${first.index}`).classList.remove('opacity-0');
+                        document.getElementById(`label-${second.index}`).classList.remove('opacity-0');
+                        document.getElementById(`ratio-${first.index}`).classList.remove('opacity-0');
+                        document.getElementById(`ratio-${second.index}`).classList.remove('opacity-0');
+                    }
+
+                    matchedCount++;
+                    document.getElementById('stat-matches').textContent = matchedCount;
+
+                    updateToast('Match Found ✓', first.cardData.matchSuccessTip, 'success');
+
+                    flippedCards = [];
+                    isLocked = false;
+
+                    if (matchedCount === 8) {
+                        handleWin();
+                    }
+                }, 320);
+            }
+            // Case 2: Lookalike Twin Pair flipped together -> Twin Trap Easter Egg!
+            else if (first.cardData.twinId === second.cardData.id) {
+                playSound('twin-miss');
+                twinTrapsCount++;
+                document.getElementById('stat-traps').textContent = twinTrapsCount;
+
+                first.cardEl.classList.add('wrong-twin');
+                second.cardEl.classList.add('wrong-twin');
+
+                updateToast('Twin Trap! ⚠️', first.cardData.twinCompareTip, 'twin-warning');
+
+                // Extend flip duration so the player can compare the two lookalike flags side by side
+                setTimeout(() => {
+                    first.cardData.isFlipped = false;
+                    second.cardData.isFlipped = false;
+                    first.cardEl.classList.remove('flipped', 'wrong-twin');
+                    second.cardEl.classList.remove('flipped', 'wrong-twin');
+                    flippedCards = [];
+                    isLocked = false;
+                }, 1500);
+            }
+            // Case 3: Standard mismatch
+            else {
+                playSound('miss');
+                first.cardEl.classList.add('wrong-normal');
+                second.cardEl.classList.add('wrong-normal');
+
+                if (gameMode === 'hard') {
+                    updateToast('No Match', 'Those two flags belong to different countries. Remember their positions and aspect ratios!', 'info');
+                } else {
+                    updateToast('No Match', `You flipped ${first.cardData.name} and ${second.cardData.name}. Keep searching for matching pairs!`, 'info');
+                }
+
+                setTimeout(() => {
+                    first.cardData.isFlipped = false;
+                    second.cardData.isFlipped = false;
+                    first.cardEl.classList.remove('flipped', 'wrong-normal');
+                    second.cardEl.classList.remove('flipped', 'wrong-normal');
+                    flippedCards = [];
+                    isLocked = false;
+                }, 900);
+            }
+        }
+
+        /**
+         * Handle Game Victory
+         */
+        function handleWin() {
+            stopTimer();
+            playSound('win');
+
+            let rating = '🏆 Vexillologist (A)';
+            if (moves <= 12) {
+                rating = '👑 Eagle Eye (SSS)';
+            } else if (moves <= 16) {
+                rating = '💎 Flag Master (SS)';
+            } else if (moves <= 22) {
+                rating = '🌟 Sharp Observer (S)';
+            }
+
+            document.getElementById('modal-moves').textContent = moves;
+            document.getElementById('modal-time').textContent = formatTime(timerSeconds);
+            document.getElementById('modal-traps').textContent = twinTrapsCount;
+            document.getElementById('modal-rating').textContent = rating;
+            document.getElementById('win-subtitle').textContent =
+                gameMode === 'hard'
+                    ? 'Incredible! You conquered Hardcore Mode relying purely on aspect ratios and subtle color differences!'
+                    : 'You matched all 8 lookalike flags! Ready to test your eyes in Hardcore Mode (Flags Only)?';
+
+            const modal = document.getElementById('win-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeWinModalAndPlay(targetMode) {
+            const modal = document.getElementById('win-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            if (targetMode && targetMode !== gameMode) {
+                setGameMode(targetMode);
+            } else {
+                resetGame();
+            }
+        }
+
+        /**
+         * 展开或折叠底部辨别图鉴小抄
+         */
+        function toggleCheatSheet() {
+            const sheet = document.getElementById('cheat-sheet');
+            sheet.classList.toggle('hidden');
+            if (!sheet.classList.contains('hidden')) {
+                sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        /**
+         * Reset and shuffle the deck for a new game
+         */
+        function resetGame() {
+            stopTimer();
+            isGameStarted = false;
+            isLocked = false;
+            flippedCards = [];
+            matchedCount = 0;
+            moves = 0;
+            twinTrapsCount = 0;
+            timerSeconds = 0;
+
+            document.getElementById('stat-moves').textContent = '0';
+            document.getElementById('stat-timer').textContent = '00:00';
+            document.getElementById('stat-matches').textContent = '0';
+            document.getElementById('stat-traps').textContent = '0';
+
+            // Create 2 cards for each of the 8 flags (16 cards total)
+            const pairs = [];
+            FLAGS_DATA.forEach(flag => {
+                pairs.push({ ...flag, isFlipped: false, isMatched: false });
+                pairs.push({ ...flag, isFlipped: false, isMatched: false });
+            });
+
+            deck = shuffleArray(pairs);
+            renderGrid();
+
+            if (gameMode === 'hard') {
+                updateToast('🔥 Hardcore Mode', 'Country labels are hidden! Spot the differences using aspect ratios (4:5, 2:3, 1:2) and exact hex shades!', 'twin-warning');
+            } else {
+                updateToast('🌱 Normal Mode', 'Click any card to flip! Country names, authentic aspect ratios, and key traits are shown below each flag.', 'info');
+            }
+        }
+
+        // Adjust flag box dimensions smoothly on viewport resize
+        let resizeTimeout = null;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                renderGrid();
+            }, 150);
+        });
+
+        // Initialize on window load
+        window.onload = function () {
+            renderCheatSheetPreviews();
+            resetGame();
+        };
+    </script>
+</body>
+</html>
