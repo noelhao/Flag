@@ -205,7 +205,7 @@
                 <span id="toast-badge" class="px-2 py-0.5 rounded text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 shrink-0">
                     Ready
                 </span>
-                <span id="toast-text">Click any card to flip! Pay close attention to each flag's aspect ratio and subtle color differences.</span>
+                <span id="toast-text">Click "Start Game" to preview all flags for 1 second before they flip face-down!</span>
             </div>
             <span id="mode-indicator" class="text-[11px] text-slate-400 hidden sm:inline shrink-0">Active: Normal Mode</span>
         </div>
@@ -213,8 +213,28 @@
 
     <!-- Main Game Area: 4x4 Grid -->
     <main class="max-w-4xl w-full mx-auto flex-1 flex flex-col justify-center">
-        <div id="game-grid" class="grid grid-cols-4 gap-2.5 sm:gap-4 w-full aspect-[4/4.2] sm:aspect-[16/11] max-h-[620px]">
-            <!-- 16 cards dynamically rendered via JS -->
+        <div class="relative w-full aspect-[4/4.2] sm:aspect-[16/11] max-h-[620px]">
+            <div id="game-grid" class="grid grid-cols-4 gap-2.5 sm:gap-4 w-full h-full">
+                <!-- 16 cards dynamically rendered via JS -->
+            </div>
+
+            <!-- Start Game Overlay -->
+            <div id="start-overlay" class="absolute inset-0 bg-slate-950/75 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center p-6 z-20 transition-all duration-300">
+                <div class="w-16 h-16 rounded-2xl bg-sky-500/20 border border-sky-500/40 flex items-center justify-center text-3xl mb-4 text-sky-400 shadow-xl">
+                    🏁
+                </div>
+                <h3 class="text-2xl sm:text-3xl font-black text-white text-center">Ready to Test Your Eagle Eye?</h3>
+                <p class="text-xs sm:text-sm text-slate-300 text-center max-w-md mt-2 mb-6">
+                    Click the button below to start. All 16 cards will flash face-up for 1 second so you can memorize their positions!
+                </p>
+                <button onclick="startGamePreview()" class="px-8 py-3.5 rounded-xl bg-gradient-to-r from-sky-500 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-white font-extrabold text-base shadow-lg shadow-sky-900/40 transition-all transform hover:scale-105 active:scale-95 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                    <span>Start Game</span>
+                </button>
+            </div>
         </div>
 
         <!-- Collapsible Flag Reference Guide (Cheat Sheet) -->
@@ -596,6 +616,7 @@
         let timerSeconds = 0;
         let timerInterval = null;
         let isGameStarted = false;
+        let isPlayable = false;
         let isLocked = false;
         let soundEnabled = true;
 
@@ -983,6 +1004,7 @@
         function resetGame() {
             stopTimer();
             isGameStarted = false;
+            isPlayable = false;
             isLocked = false;
             flippedCards = [];
             matchedCount = 0;
@@ -995,6 +1017,11 @@
             document.getElementById('stat-matches').textContent = '0';
             document.getElementById('stat-traps').textContent = '0';
 
+            // Show start overlay again on reset
+            const overlay = document.getElementById('start-overlay');
+            overlay.classList.remove('opacity-0', 'pointer-events-none', 'hidden');
+            overlay.classList.add('flex');
+
             // Create 2 cards for each of the 8 flags (16 cards total)
             const pairs = [];
             FLAGS_DATA.forEach(flag => {
@@ -1006,9 +1033,74 @@
             renderGrid();
 
             if (gameMode === 'hard') {
-                updateToast('🔥 Hardcore Mode', 'Country labels are hidden! Spot the differences using aspect ratios (4:5, 2:3, 1:2) and exact hex shades!', 'twin-warning');
+                updateToast('🔥 Hardcore Mode', 'Click "Start Game" to preview cards for 1 second, then match them using aspect ratios and exact hex shades!', 'twin-warning');
             } else {
-                updateToast('🌱 Normal Mode', 'Click any card to flip! Country names, authentic aspect ratios, and key traits are shown below each flag.', 'info');
+                updateToast('🌱 Normal Mode', 'Click "Start Game" to preview all cards for 1 second before matching begins!', 'info');
+            }
+        }
+
+        /**
+         * Triggered when player clicks "Start Game"
+         * Flips all cards face up for 1 second, then flips them face down and unlocks gameplay
+         */
+        function startGamePreview() {
+            const overlay = document.getElementById('start-overlay');
+            overlay.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+            }, 300);
+
+            isLocked = true;
+            playSound('flip');
+
+            // Temporarily flip all cards face up
+            deck.forEach((card, index) => {
+                card.isFlipped = true;
+                const cardEl = document.getElementById('game-grid').children[index];
+                if (cardEl) cardEl.classList.add('flipped');
+            });
+
+            updateToast('Memorize!', 'Take a close look at the flag positions and aspect ratios...', 'info');
+
+            // After 1 second, flip all cards face down and start game
+            setTimeout(() => {
+                deck.forEach((card, index) => {
+                    card.isFlipped = false;
+                    const cardEl = document.getElementById('game-grid').children[index];
+                    if (cardEl) cardEl.classList.remove('flipped');
+                });
+                isLocked = false;
+                isPlayable = true;
+                updateToast('Go!', 'Game on! Match all 8 pairs of similar flags.', 'success');
+            }, 1000);
+        }
+
+        /**
+         * Handle Card Click & Flip Logic
+         */
+        function onCardClick(index) {
+            if (!isPlayable || isLocked) return;
+            const cardData = deck[index];
+            if (cardData.isFlipped || cardData.isMatched) return;
+
+            if (!isGameStarted) {
+                isGameStarted = true;
+                startTimer();
+            }
+
+            playSound('flip');
+            cardData.isFlipped = true;
+
+            const grid = document.getElementById('game-grid');
+            const cardEl = grid.children[index];
+            cardEl.classList.add('flipped');
+
+            flippedCards.push({ index, cardData, cardEl });
+
+            if (flippedCards.length === 2) {
+                moves++;
+                document.getElementById('stat-moves').textContent = moves;
+                checkMatch();
             }
         }
 
