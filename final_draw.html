@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>年度幸运航班大抽奖 - Annual Lucky Flight Lottery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Orbitron:wght@600;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold-primary: #fbbf24;
+      --gold-dark: #d97706;
+      --sky-deep: #0b132b;
+      --sky-mid: #1c2541;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Noto Sans SC', sans-serif;
+      background: radial-gradient(circle at top center, #1e293b 0%, #090d16 100%);
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    .font-digital {
+      font-family: 'Orbitron', 'Noto Sans SC', monospace;
+    }
+
+    /* 金色渐变文字与边框 */
+    .gold-text {
+      background: linear-gradient(135deg, #fef08a 0%, #f59e0b 50%, #b45309 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .gold-border {
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      box-shadow: 0 0 25px rgba(245, 158, 11, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* 按钮动效 */
+    .btn-gold {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .btn-gold:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+    .btn-gold:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    /* 倒计时动画 */
+    @keyframes popScale {
+      0% { transform: scale(0.2); opacity: 0; }
+      50% { transform: scale(1.25); opacity: 1; }
+      80% { transform: scale(0.95); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .countdown-pop {
+      animation: popScale 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 颁奖卡片入场动画 */
+    @keyframes slideUpFade {
+      0% { opacity: 0; transform: translateY(35px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .rank-card-enter {
+      opacity: 0;
+      animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* 呼吸灯 */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 15px rgba(251, 191, 36, 0.3); }
+      50% { box-shadow: 0 0 30px rgba(251, 191, 36, 0.75); }
+    }
+    .pulse-gold {
+      animation: pulseGlow 2.2s infinite;
+    }
+
+    /* Canvas 容器自适应 */
+    #flight-stage-wrapper {
+      position: relative;
+      width: 100%;
+      height: calc(100vh - 68px);
+      min-height: 540px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- 顶部全局导航栏 -->
+  <header class="w-full h-[68px] px-4 md:px-8 flex items-center justify-between border-b border-amber-500/20 bg-slate-950/90 backdrop-blur-md z-30 shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
+        <!-- 飞机图标 SVG -->
+        <svg class="w-6 h-6 text-slate-950" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg md:text-2xl font-black tracking-wider gold-text leading-tight">年度幸运航班大抽奖</h1>
+        <p class="text-[11px] md:text-xs text-slate-400 tracking-widest hidden sm:block">ANNUAL LUCKY FLIGHT LOTTERY · 荣耀启航</p>
+      </div>
+    </div>
+
+    <!-- 右侧工具栏：音效与全屏 -->
+    <div class="flex items-center gap-2 md:gap-3">
+      <!-- 奖项速览胶囊 (桌面端显示) -->
+      <div class="hidden xl:flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-full text-xs">
+        <span class="text-amber-400 font-bold">🏆 大奖 RM1600</span>
+        <span class="text-slate-600">|</span>
+        <span class="text-slate-200 font-semibold">🥈 二奖 RM1400</span>
+        <span class="text-slate-600">|</span>
+        <span class="text-amber-600 font-semibold">🥉 三奖 RM1000</span>
+        <span class="text-slate-600">|</span>
+        <span class="text-sky-400 font-semibold">🎖️ 四奖 RM800</span>
+      </div>
+
+      <!-- 音效开关按钮 -->
+      <button id="btn-sound" type="button" title="开关音效" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-xs md:text-sm font-medium transition cursor-pointer">
+        <span id="sound-icon">🔊</span>
+        <span id="sound-label" class="hidden sm:inline">音效开</span>
+      </button>
+
+      <!-- 全屏切换按钮 -->
+      <button id="btn-fullscreen" type="button" title="全屏投影模式" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-slate-600/60 text-xs md:text-sm font-medium transition cursor-pointer">
+        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+        </svg>
+        <span class="hidden sm:inline">全屏投影</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 消息提示浮层 (替代 alert) -->
+  <div id="toast-box" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-3">
+    <div id="toast-content" class="px-5 py-3 rounded-2xl bg-rose-600/95 text-white font-bold shadow-2xl border border-rose-400/50 flex items-center gap-2 text-sm md:text-base">
+      <span>⚠️</span>
+      <span id="toast-text">提示信息</span>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 阶段一：登机信息录入页面 (Setup Screen)                    -->
+  <!-- ========================================================= -->
+  <main id="screen-setup" class="flex-1 flex flex-col items-center justify-center p-4 md:p-8 relative overflow-y-auto">
+    <!-- 背景装饰星光 -->
+    <div class="absolute inset-0 pointer-events-none overflow-hidden">
+      <div class="absolute -top-24 left-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl"></div>
+      <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <div class="w-full max-w-5xl glass-panel gold-border rounded-3xl p-6 md:p-10 relative z-10 shadow-2xl">
+      <!-- 标题区 -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-700/70">
+        <div>
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold mb-2">
+            <span>🎫 VIP BOARDING PASS REGISTRATION</span>
+          </div>
+          <h2 class="text-2xl md:text-3xl font-black text-white">登机信息录入 · 四位幸运乘客</h2>
+          <p class="text-slate-400 text-sm mt-1">请输入四位幸运儿的姓名与工号，系统将在起飞瞬间完全随机分配四大奖金池。</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-fill-demo" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 text-sm font-bold transition cursor-pointer flex items-center gap-1.5">
+            <span>✨</span> 一键填入示例
+          </button>
+          <button id="btn-clear-inputs" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800/70 hover:bg-slate-700 text-slate-300 border border-slate-600/50 text-sm font-medium transition cursor-pointer">
+            清空重填
+          </button>
+        </div>
+      </div>
+
+      <!-- 奖项说明条 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-6">
+        <div class="rounded-2xl p-3 bg-gradient-to-br from-amber-500/20 to-yellow-600/10 border border-amber-400/40 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-amber-300 font-bold">🏆 大奖 (1名)</div>
+            <div class="text-lg md:text-xl font-black font-digital text-amber-400">RM 1,600</div>
+          </div>
+          <span class="text-2xl">👑</span>
+        </div>
+        <div class="rounded-2xl p-3 bg-gradient-to-br from-slate-400/20 to-slate-500/10 border border-slate-300/30 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-300 font-bold">🥈 二奖 (1名)</div>
+            <div class="text-lg md:text-xl font-black font-digital text-white">RM 1,400</div>
+          </div>
+          <span class="text-2xl">✈️</span>
+        </div>
+        <div class="rounded-2xl p-3 bg-gradient-to-br from-orange-600/20 to-amber-700/10 border border-orange-400/30 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-orange-300 font-bold">🥉 三奖 (1名)</div>
+            <div class="text-lg md:text-xl font-black font-digital text-orange-300">RM 1,000</div>
+          </div>
+          <span class="text-2xl">🛫</span>
+        </div>
+        <div class="rounded-2xl p-3 bg-gradient-to-br from-sky-500/20 to-blue-600/10 border border-sky-400/30 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-sky-300 font-bold">🎖️ 四奖 (1名)</div>
+            <div class="text-lg md:text-xl font-black font-digital text-sky-300">RM 800</div>
+          </div>
+          <span class="text-2xl">🎫</span>
+        </div>
+      </div>
+
+      <!-- 4张登机牌输入框卡片 -->
+      <div id="passenger-cards-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5">
+        <!-- 由 JS 动态渲染 4 组登机牌表单，确保颜色标识与飞机一致 -->
+      </div>
+
+      <!-- 底部确认按钮 -->
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-slate-700/70">
+        <div class="flex items-center gap-2 text-xs md:text-sm text-slate-400">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+          <span>随机算法就绪：点击起飞时采用 <strong class="text-slate-200">Fisher-Yates</strong> 实时洗牌分配奖项</span>
+        </div>
+        <button id="btn-to-stage" type="button" class="w-full sm:w-auto px-8 py-4 rounded-2xl btn-gold text-slate-950 font-black text-base md:text-lg tracking-wide cursor-pointer flex items-center justify-center gap-2">
+          <span>确认登机，前往停机坪</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- 阶段二：开奖飞行动画舞台 (Flight Stage)                    -->
+  <!-- ========================================================= -->
+  <section id="screen-stage" class="hidden flex-1 relative">
+    <div id="flight-stage-wrapper">
+      <!-- 主动画画布 -->
+      <canvas id="flight-canvas"></canvas>
+
+      <!-- 顶部状态提示栏 -->
+      <div id="stage-banner" class="absolute top-4 left-1/2 -translate-x-1/2 z-20 px-6 py-2.5 rounded-full glass-panel gold-border flex items-center gap-3 shadow-xl pointer-events-none transition-all duration-300">
+        <span id="stage-status-dot" class="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="stage-status-text" class="text-sm md:text-base font-bold tracking-wide text-amber-100">停机坪准备就绪 · 请点击下方按钮开始登机与起飞</span>
+      </div>
+
+      <!-- 中央倒计时遮罩 -->
+      <div id="countdown-overlay" class="hidden absolute inset-0 z-30 flex items-center justify-center pointer-events-none bg-slate-950/35 backdrop-blur-[2px]">
+        <div id="countdown-number" class="text-8xl md:text-[150px] font-black font-digital gold-text drop-shadow-[0_10px_35px_rgba(245,158,11,0.85)]">
+          3
+        </div>
+      </div>
+
+      <!-- 底部控制面板 (位于画布下方悬浮区域，不遮挡飞机航道) -->
+      <div id="stage-controls" class="absolute bottom-5 left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-3 md:gap-4 w-[92%] max-w-2xl">
+        <button id="btn-back-setup" type="button" class="px-5 py-3.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-600/70 font-bold text-sm md:text-base transition cursor-pointer backdrop-blur-md">
+          ← 修改名单
+        </button>
+
+        <button id="btn-start-sequence" type="button" class="px-8 py-3.5 rounded-2xl btn-gold pulse-gold text-slate-950 font-black text-base md:text-xl tracking-wider cursor-pointer flex items-center gap-2.5">
+          <span>🛫 准备登机并开始起飞</span>
+        </button>
+
+        <button id="btn-show-results" type="button" class="hidden px-8 py-3.5 rounded-2xl btn-gold pulse-gold text-slate-950 font-black text-base md:text-xl tracking-wider cursor-pointer flex items-center gap-2">
+          <span>🏆 查看最终获奖榜单</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- 阶段三：最终获奖名单排行榜 (Leaderboard Modal / Screen)     -->
+  <!-- ========================================================= -->
+  <section id="screen-results" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 md:p-6 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
+    <!-- 五彩纸屑画布 -->
+    <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-0"></canvas>
+
+    <div class="relative z-10 w-full max-w-4xl glass-panel gold-border rounded-3xl p-6 md:p-10 shadow-[0_0_60px_rgba(245,158,11,0.25)] my-auto">
+      <!-- 顶部祝贺标题 -->
+      <div class="text-center mb-6 md:mb-8">
+        <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 text-xs md:text-sm font-bold mb-3">
+          <span>🎉 全体幸运航班已安全抵达荣耀机场 🎉</span>
+        </div>
+        <h2 class="text-3xl md:text-5xl font-black gold-text tracking-tight">年度幸运航班 · 最终获奖榜单</h2>
+        <p class="text-slate-300 text-sm md:text-base mt-2">恭喜以下四位幸运儿斩获年度大奖，祝愿新的一年一飞冲天、前程似锦！</p>
+      </div>
+
+      <!-- 排行榜列表容器 -->
+      <div id="leaderboard-list" class="space-y-3.5 md:space-y-4">
+        <!-- 由 JS 动态按奖项由高到低生成 -->
+      </div>
+
+      <!-- 底部操作按钮 -->
+      <div class="mt-8 pt-6 border-t border-slate-700/70 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <button id="btn-replay-same" type="button" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl btn-gold text-slate-950 font-black text-base cursor-pointer flex items-center justify-center gap-2">
+          <span>🔄 再抽一次（保留名单重新随机）</span>
+        </button>
+        <button id="btn-replay-edit" type="button" class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 font-bold text-base transition cursor-pointer flex items-center justify-center gap-2">
+          <span>✏️ 返回修改名单</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. Web Audio API 原生音效合成器 (无需任何外部音频依赖)
+     * ============================================================================
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.engineNode = null;
+        this.engineGain = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (!this.enabled) {
+          this.stopEngine();
+        }
+        return this.enabled;
+      }
+
+      // 按钮点击清脆音效
+      playClick() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(990, now + 0.08);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+
+      // 小人登机脚步/登机提示音
+      playBoardingStep() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554.37, now + 0.07);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      }
+
+      // 倒计时音效 (3, 2, 1 与 GO)
+      playCountdown(isGo = false) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        if (!isGo) {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.35);
+        } else {
+          // GO! 强力和弦感
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.exponentialRampToValueAtTime(1046.5, now + 0.45);
+          gain.gain.setValueAtTime(0.32, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.55);
+        }
+      }
+
+      // 启动喷气引擎持续低频轰鸣
+      startEngine() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        this.stopEngine();
+
+        const now = this.ctx.currentTime;
+        // 使用白噪声过滤波模拟喷气气流 + 低频振荡器
+        const bufferSize = this.ctx.sampleRate * 2;
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          output[i] = Math.random() * 2 - 1;
+        }
+
+        const whiteNoise = this.ctx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+        whiteNoise.loop = true;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(140, now);
+        filter.frequency.linearRampToValueAtTime(340, now + 2.0);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.14, now + 1.2);
+
+        whiteNoise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        whiteNoise.start(now);
+
+        this.engineNode = whiteNoise;
+        this.engineGain = gain;
+      }
+
+      stopEngine() {
+        if (this.engineNode) {
+          try {
+            this.engineNode.stop();
+            this.engineNode.disconnect();
+          } catch (e) {}
+          this.engineNode = null;
+        }
+      }
+
+      // 奖金数字跳动滴答声
+      playTick(pitchMultiplier = 1) {
+        if (!this.enabled) return;
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(750 + pitchMultiplier * 350, now);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
+      }
+
+      // 飞机降落提示和弦
+      playLanding(rankIndex) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        // 奖项越高，音调越华丽
+        const baseFreqs = [
+          [523.25, 659.25, 783.99, 1046.5], // 大奖 C大调高音琶音
+          [493.88, 622.25, 739.99, 987.77], // 二奖
+          [440.00, 554.37, 659.25, 880.00], // 三奖
+          [392.00, 493.88, 587.33, 783.99]  // 四奖
+        ];
+        const freqs = baseFreqs[rankIndex] || baseFreqs[3];
+        freqs.forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.07);
+          gain.gain.setValueAtTime(0.18, now + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.55);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + idx * 0.07);
+          osc.stop(now + idx * 0.07 + 0.55);
+        });
+      }
+
+      // 最终颁奖盛典礼花欢呼音效
+      playFanfare() {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [
+          { f: 523.25, t: 0, d: 0.18 },
+          { f: 659.25, t: 0.15, d: 0.18 },
+          { f: 783.99, t: 0.30, d: 0.18 },
+          { f: 1046.5, t: 0.48, d: 0.65 },
+          { f: 783.99, t: 0.68, d: 0.2 },
+          { f: 1046.5, t: 0.88, d: 0.9 }
+        ];
+        notes.forEach(n => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          // 加一点低通滤波让铜管乐感更温暖
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1800, now + n.t);
+
+          osc.frequency.setValueAtTime(n.f, now + n.t);
+          gain.gain.setValueAtTime(0.16, now + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + n.t);
+          osc.stop(now + n.t + n.d);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    /**
+     * ============================================================================
+     * 2. 核心配置与状态数据
+     * ============================================================================
+     */
+    const PRIZE_POOL = [
+      { rank: 1, title: '大奖', badge: '🏆', amount: 1600, airportName: '大奖荣耀国际机场', color: '#fbbf24' },
+      { rank: 2, title: '二奖', badge: '🥈', amount: 1400, airportName: '二奖璀璨云端机场', color: '#e2e8f0' },
+      { rank: 3, title: '三奖', badge: '🥉', amount: 1000, airportName: '三奖凌云航空港',   color: '#fb923c' },
+      { rank: 4, title: '四奖', badge: '🎖️', amount: 800,  airportName: '四奖启航航空港',   color: '#38bdf8' }
+    ];
+
+    // 四架航班专属视觉主题配色
+    const PLANE_THEMES = [
+      {
+        id: 0,
+        flightNo: 'FLIGHT 01 · 烈焰金鹏号',
+        bodyMain: '#ef4444',
+        bodyStripe: '#fbbf24',
+        wingColor: '#b91c1c',
+        tailColor: '#f59e0b',
+        badgeBg: 'from-red-500/20 to-amber-500/10',
+        borderClass: 'border-red-400/40',
+        tagColor: 'text-red-400',
+        avatarHair: '#1e293b',
+        avatarShirt: '#ef4444'
+      },
+      {
+        id: 1,
+        flightNo: 'FLIGHT 02 · 碧海蓝鲸号',
+        bodyMain: '#0ea5e9',
+        bodyStripe: '#38bdf8',
+        wingColor: '#0369a1',
+        tailColor: '#0284c7',
+        badgeBg: 'from-sky-500/20 to-blue-500/10',
+        borderClass: 'border-sky-400/40',
+        tagColor: 'text-sky-400',
+        avatarHair: '#334155',
+        avatarShirt: '#0ea5e9'
+      },
+      {
+        id: 2,
+        flightNo: 'FLIGHT 03 · 翡翠极光号',
+        bodyMain: '#10b981',
+        bodyStripe: '#a7f3d0',
+        wingColor: '#047857',
+        tailColor: '#059669',
+        badgeBg: 'from-emerald-500/20 to-teal-500/10',
+        borderClass: 'border-emerald-400/40',
+        tagColor: 'text-emerald-400',
+        avatarHair: '#0f172a',
+        avatarShirt: '#10b981'
+      },
+      {
+        id: 3,
+        flightNo: 'FLIGHT 04 · 紫晶星辰号',
+        bodyMain: '#a855f7',
+        bodyStripe: '#f0abfc',
+        wingColor: '#7e22ce',
+        tailColor: '#9333ea',
+        badgeBg: 'from-purple-500/20 to-fuchsia-500/10',
+        borderClass: 'border-purple-400/40',
+        tagColor: 'text-purple-400',
+        avatarHair: '#1e1b4b',
+        avatarShirt: '#a855f7'
+      }
+    ];
+
+    // 默认示例名单
+    const DEMO_PASSENGERS = [
+      { name: '陈明轩', empId: 'MY-1024' },
+      { name: '林佳怡', empId: 'MY-2048' },
+      { name: '张伟杰', empId: 'MY-3096' },
+      { name: '黄诗涵', empId: 'MY-4088' }
+    ];
+
+    // 应用状态
+    let passengers = [
+      { name: '', empId: '' },
+      { name: '', empId: '' },
+      { name: '', empId: '' },
+      { name: '', empId: '' }
+    ];
+
+    // 舞台状态机: 'idle' | 'boarding' | 'countdown' | 'flying' | 'finished'
+    let stagePhase = 'idle';
+    let racers = [];
+    let cameraWorldX = 0; // 世界横向摄像机偏移 (模拟飞机高速向前飞行)
+    let clouds = [];
+    let stars = [];
+    let particles = [];
+    let lastTickSoundTime = 0;
+    let animationFrameId = null;
+
+    /**
+     * ============================================================================
+     * 3. Fisher-Yates 严格随机洗牌算法
+     * ============================================================================
+     */
+    function fisherYatesShuffle(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        // 优先使用加密级随机数增强公平性
+        let rand;
+        if (window.crypto && window.crypto.getRandomValues) {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          rand = buf[0] / (0xFFFFFFFF + 1);
+        } else {
+          rand = Math.random();
+        }
+        const j = Math.floor(rand * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    /**
+     * ============================================================================
+     * 4. UI 初始化与事件绑定 (阶段一：登机信息录入)
+     * ============================================================================
+     */
+    function showToast(msg, isError = true) {
+      const box = document.getElementById('toast-box');
+      const content = document.getElementById('toast-content');
+      const text = document.getElementById('toast-text');
+      text.textContent = msg;
+      content.className = isError
+        ? 'px-5 py-3 rounded-2xl bg-rose-600/95 text-white font-bold shadow-2xl border border-rose-400/50 flex items-center gap-2 text-sm md:text-base'
+        : 'px-5 py-3 rounded-2xl bg-emerald-600/95 text-white font-bold shadow-2xl border border-emerald-400/50 flex items-center gap-2 text-sm md:text-base';
+      box.classList.remove('opacity-0', '-translate-y-3');
+      box.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100', 'translate-y-0');
+        box.classList.add('opacity-0', '-translate-y-3');
+      }, 2800);
+    }
+
+    function renderPassengerInputs() {
+      const grid = document.getElementById('passenger-cards-grid');
+      grid.innerHTML = '';
+
+      PLANE_THEMES.forEach((theme, idx) => {
+        const card = document.createElement('div');
+        card.className = `rounded-2xl p-4 md:p-5 bg-gradient-to-br ${theme.badgeBg} border ${theme.borderClass} transition hover:border-amber-400/60`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-7 h-7 rounded-lg flex items-center justify-center font-digital font-black text-xs text-slate-950" style="background:${theme.bodyMain}">0${idx + 1}</span>
+              <span class="font-bold text-sm ${theme.tagColor}">${theme.flightNo}</span>
+            </div>
+            <span class="text-xs text-slate-400 font-mono">GATE A${idx + 1}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-300 font-semibold mb-1">幸运儿姓名 <span class="text-rose-400">*</span></label>
+              <input
+                type="text"
+                data-idx="${idx}"
+                data-field="name"
+                value="${passengers[idx].name}"
+                placeholder="例如：${DEMO_PASSENGERS[idx].name}"
+                maxlength="16"
+                class="passenger-input w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 focus:outline-none text-white text-sm font-bold placeholder-slate-500 transition"
+              />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-300 font-semibold mb-1">员工工号 <span class="text-rose-400">*</span></label>
+              <input
+                type="text"
+                data-idx="${idx}"
+                data-field="empId"
+                value="${passengers[idx].empId}"
+                placeholder="例如：${DEMO_PASSENGERS[idx].empId}"
+                maxlength="16"
+                class="passenger-input w-full px-3.5 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 focus:border-amber-400 focus:outline-none text-amber-300 font-digital text-sm font-bold placeholder-slate-500 transition"
+              />
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      // 绑定实时输入同步
+      document.querySelectorAll('.passenger-input').forEach(input => {
+        input.addEventListener('input', (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const field = e.target.dataset.field;
+          passengers[idx][field] = e.target.value;
+        });
+      });
+    }
+
+    // 一键填入示例
+    document.getElementById('btn-fill-demo').addEventListener('click', () => {
+      sound.playClick();
+      passengers = DEMO_PASSENGERS.map(p => ({ ...p }));
+      renderPassengerInputs();
+      showToast('已一键填入四位示例乘客信息！', false);
+    });
+
+    // 清空重填
+    document.getElementById('btn-clear-inputs').addEventListener('click', () => {
+      sound.playClick();
+      passengers = [
+        { name: '', empId: '' },
+        { name: '', empId: '' },
+        { name: '', empId: '' },
+        { name: '', empId: '' }
+      ];
+      renderPassengerInputs();
+    });
+
+    // 音效按钮
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      const on = sound.toggle();
+      document.getElementById('sound-icon').textContent = on ? '🔊' : '🔇';
+      document.getElementById('sound-label').textContent = on ? '音效开' : '静音';
+      if (on) sound.playClick();
+    });
+
+    // 全屏按钮
+    document.getElementById('btn-fullscreen').addEventListener('click', () => {
+      sound.playClick();
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {
+          showToast('当前浏览器环境不支持一键全屏，请按 F11 切换全屏');
+        });
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // 确认登机，前往停机坪
+    document.getElementById('btn-to-stage').addEventListener('click', () => {
+      sound.playClick();
+      for (let i = 0; i < 4; i++) {
+        const name = passengers[i].name.trim();
+        const empId = passengers[i].empId.trim();
+        if (!name || !empId) {
+          showToast(`请完整填写第 ${i + 1} 位幸运儿的【姓名】和【工号】！`);
+          return;
+        }
+      }
+
+      // 切换到舞台屏幕
+      document.getElementById('screen-setup').classList.add('hidden');
+      document.getElementById('screen-results').classList.add('hidden');
+      document.getElementById('screen-stage').classList.remove('hidden');
+
+      initFlightStage();
+    });
+
+    /**
+     * ============================================================================
+     * 5. 阶段二：停机坪与高精度飞行动画引擎 (HTML5 Canvas)
+     * ============================================================================
+     */
+    const canvas = document.getElementById('flight-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('flight-stage-wrapper');
+      if (!wrapper) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = wrapper.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    // 奖励金额对应的世界里程距离映射 (确保RM800/1000/1400/1600在天空赛道上有清晰递进的机场坐标)
+    // 起始停机坪 X = 220
+    const START_X = 220;
+    function amountToWorldX(amount) {
+      // RM 0 -> 220
+      // RM 800 -> 220 + 2600 = 2820
+      // RM 1000 -> 220 + 3400 = 3620
+      // RM 1400 -> 220 + 4800 = 5020
+      // RM 1600 -> 220 + 5800 = 6020
+      if (amount <= 800) {
+        return START_X + (amount / 800) * 2600;
+      } else if (amount <= 1000) {
+        return 2820 + ((amount - 800) / 200) * 800;
+      } else if (amount <= 1400) {
+        return 3620 + ((amount - 1000) / 400) * 1400;
+      } else {
+        return 5020 + ((amount - 1400) / 200) * 1000;
+      }
+    }
+
+    function initFlightStage() {
+      resizeCanvas();
+      sound.stopEngine();
+
+      stagePhase = 'idle';
+      cameraWorldX = 0;
+      particles = [];
+
+      // 重置顶部提示与按钮
+      document.getElementById('stage-status-text').textContent = '停机坪准备就绪 · 四位幸运儿已在登机口集合，点击下方按钮登机起飞！';
+      document.getElementById('stage-status-dot').className = 'w-3 h-3 rounded-full bg-amber-400 animate-pulse';
+
+      const btnStart = document.getElementById('btn-start-sequence');
+      const btnShowRes = document.getElementById('btn-show-results');
+      const btnBack = document.getElementById('btn-back-setup');
+
+      btnStart.classList.remove('hidden');
+      btnStart.disabled = false;
+      btnStart.innerHTML = '<span>🛫 准备登机并开始起飞</span>';
+      btnShowRes.classList.add('hidden');
+      btnBack.classList.remove('hidden');
+
+      // 初始化背景云朵与星辰
+      clouds = [];
+      for (let i = 0; i < 42; i++) {
+        clouds.push({
+          x: Math.random() * 7500,
+          y: 45 + Math.random() * 340,
+          scale: 0.55 + Math.random() * 0.95,
+          speedFactor: 0.25 + Math.random() * 0.45,
+          alpha: 0.12 + Math.random() * 0.25
+        });
+      }
+
+      stars = [];
+      for (let i = 0; i < 80; i++) {
+        stars.push({
+          x: Math.random() * 2000,
+          y: Math.random() * 320,
+          r: 0.8 + Math.random() * 1.8,
+          twinkle: Math.random() * Math.PI * 2
+        });
+      }
+
+      // 初始化4位选手与对应飞机状态（此时尚未分配奖项，RM = 0）
+      racers = passengers.map((p, idx) => ({
+        laneIndex: idx,
+        name: p.name.trim(),
+        empId: p.empId.trim(),
+        theme: PLANE_THEMES[idx],
+        // Q版小人位置（停机坪下方登机区 -> 跑向对应飞机舱门）
+        personX: 85 + idx * 36,
+        personOffsetY: 36,
+        boarded: false,
+        walkPhase: idx * 1.5,
+        // 飞机状态
+        worldX: START_X,
+        altitude: 0, // 0 = 停机坪地面，正数 = 爬升高度
+        pitch: 0,    // 俯仰角 (弧度)
+        currentAmount: 0,
+        targetPrize: null, // 起飞瞬间由 Fisher-Yates 随机分配
+        targetWorldX: START_X,
+        landed: false,
+        landingCelebrated: false,
+        // 悬念波动相位，制造空中交替领先的紧张刺激感
+        surgePhase: Math.random() * Math.PI * 2,
+        surgeFreq: 2.2 + Math.random() * 1.4,
+        flightProgress: 0 // 0 -> 1 飞行时间进度
+      }));
+
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      lastFrameTime = performance.now();
+      animationFrameId = requestAnimationFrame(renderLoop);
+    }
+
+    // 返回修改名单
+    document.getElementById('btn-back-setup').addEventListener('click', () => {
+      sound.playClick();
+      sound.stopEngine();
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      document.getElementById('screen-stage').classList.add('hidden');
+      document.getElementById('screen-setup').classList.remove('hidden');
+    });
+
+    // 点击“准备登机并开始起飞”
+    document.getElementById('btn-start-sequence').addEventListener('click', () => {
+      if (stagePhase !== 'idle') return;
+      sound.playClick();
+      startBoardingPhase();
+    });
+
+    // 查看最终获奖榜单按钮
+    document.getElementById('btn-show-results').addEventListener('click', () => {
+      sound.playClick();
+      openLeaderboardModal();
+    });
+
+    /**
+     * 阶段 2A：小人奔跑登机动画
+     */
+    function startBoardingPhase() {
+      stagePhase = 'boarding';
+      const btnStart = document.getElementById('btn-start-sequence');
+      const btnBack = document.getElementById('btn-back-setup');
+      btnStart.disabled = true;
+      btnStart.innerHTML = '<span>🏃‍♂️ 幸运乘客正在登机...</span>';
+      btnBack.classList.add('hidden');
+
+      document.getElementById('stage-status-text').textContent = '舱门已开启 · 四位幸运儿正在登机！';
+
+      let stepSoundCount = 0;
+      const stepInterval = setInterval(() => {
+        if (stagePhase !== 'boarding') {
+          clearInterval(stepInterval);
+          return;
+        }
+        sound.playBoardingStep();
+        stepSoundCount++;
+        if (stepSoundCount > 8) clearInterval(stepInterval);
+      }, 240);
+    }
+
+    /**
+     * 阶段 2B：三声倒计时 (3 -> 2 -> 1 -> GO!)
+     */
+    function startCountdownPhase() {
+      stagePhase = 'countdown';
+      const btnStart = document.getElementById('btn-start-sequence');
+      btnStart.innerHTML = '<span>⏳ 引擎预热 · 准备倒计时</span>';
+      document.getElementById('stage-status-text').textContent = '全员登机完毕 · 塔台倒计时启动！';
+
+      const overlay = document.getElementById('countdown-overlay');
+      const numEl = document.getElementById('countdown-number');
+      overlay.classList.remove('hidden');
+
+      const seq = ['3', '2', '1', 'GO!'];
+      let step = 0;
+
+      function triggerTick() {
+        if (step >= seq.length) {
+          overlay.classList.add('hidden');
+          launchAllPlanes();
+          return;
+        }
+
+        const label = seq[step];
+        const isGo = label === 'GO!';
+        numEl.textContent = label;
+        numEl.classList.remove('countdown-pop');
+        void numEl.offsetWidth; // 强制重绘触发动画
+        numEl.classList.add('countdown-pop');
+
+        sound.playCountdown(isGo);
+        step++;
+        setTimeout(triggerTick, isGo ? 550 : 850);
+      }
+
+      triggerTick();
+    }
+
+    /**
+     * 阶段 2C：使用 Fisher-Yates 洗牌随机分配奖项并全速起飞！
+     */
+    function launchAllPlanes() {
+      stagePhase = 'flying';
+      const btnStart = document.getElementById('btn-start-sequence');
+      btnStart.classList.add('hidden');
+
+      document.getElementById('stage-status-text').textContent = '🚀 全速起飞！金额正在飞速飙升，抵达对应奖项机场即刻降落！';
+      document.getElementById('stage-status-dot').className = 'w-3 h-3 rounded-full bg-emerald-400 animate-ping';
+
+      // 核心：完全随机洗牌分配四个奖项
+      const shuffledPrizes = fisherYatesShuffle(PRIZE_POOL);
+
+      racers.forEach((r, idx) => {
+        const assigned = shuffledPrizes[idx];
+        r.targetPrize = assigned;
+        r.targetWorldX = amountToWorldX(assigned.amount);
+        r.flightProgress = 0;
+        // 设定不同的总飞行耗时（RM800最先降落，RM1600最后荣耀降落，制造层层递进的悬念）
+        // RM800: ~6.8秒, RM1000: ~8.4秒, RM1400: ~10.4秒, RM1600: ~12.4秒
+        const durationMap = {
+          800: 6.8,
+          1000: 8.5,
+          1400: 10.6,
+          1600: 12.6
+        };
+        r.totalFlightDuration = durationMap[assigned.amount] || 9.0;
+      });
+
+      sound.startEngine();
+    }
+
+    /**
+     * ============================================================================
+     * 6. 粒子特效生成器 (尾焰、降落火花与彩带)
+     * ============================================================================
+     */
+    function spawnJetExhaust(worldX, screenY, color) {
+      particles.push({
+        worldX: worldX - 58,
+        y: screenY + (Math.random() - 0.5) * 6,
+        vx: -140 - Math.random() * 90,
+        vy: (Math.random() - 0.5) * 18,
+        size: 3 + Math.random() * 4,
+        alpha: 0.85,
+        life: 0.35 + Math.random() * 0.2,
+        maxLife: 0.55,
+        color: color,
+        type: 'exhaust'
+      });
+    }
+
+    function spawnLandingCelebration(worldX, screenY, primaryColor) {
+      const colors = [primaryColor, '#fbbf24', '#38bdf8', '#f43f5e', '#a855f7', '#ffffff'];
+      for (let i = 0; i < 65; i++) {
+        const angle = -Math.PI * Math.random(); // 向上扇形喷射
+        const speed = 110 + Math.random() * 260;
+        particles.push({
+          worldX: worldX + (Math.random() - 0.5) * 40,
+          y: screenY - 10,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          size: 4 + Math.random() * 5,
+          alpha: 1,
+          life: 1.4 + Math.random() * 0.8,
+          maxLife: 2.2,
+          color: colors[i % colors.length],
+          type: 'confetti',
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 10
+        });
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 7. 主渲染循环与物理更新
+     * ============================================================================
+     */
+    let lastFrameTime = performance.now();
+
+    function renderLoop(now) {
+      const dt = Math.min((now - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = now;
+
+      const rect = canvas.getBoundingClientRect();
+      const W = rect.width;
+      const H = rect.height;
+
+      updateSimulation(dt, W, H, now);
+      drawScene(W, H, now);
+
+      animationFrameId = requestAnimationFrame(renderLoop);
+    }
+
+    function updateSimulation(dt, W, H, now) {
+      // 1. 登机阶段更新
+      if (stagePhase === 'boarding') {
+        let allBoarded = true;
+        racers.forEach((r) => {
+          if (!r.boarded) {
+            allBoarded = false;
+            r.walkPhase += dt * 16;
+            const targetDoorX = r.worldX - 10;
+            r.personX += dt * 145;
+            r.personOffsetY = Math.max(0, r.personOffsetY - dt * 28);
+            if (r.personX >= targetDoorX) {
+              r.personX = targetDoorX;
+              r.boarded = true;
+            }
+          }
+        });
+
+        if (allBoarded) {
+          startCountdownPhase();
+        }
+      }
+
+      // 2. 飞行与爬升阶段更新
+      if (stagePhase === 'flying') {
+        let activeLeadWorldX = 0;
+        let landedCount = 0;
+
+        racers.forEach((r) => {
+          if (r.landed) {
+            landedCount++;
+            return;
+          }
+
+          r.flightProgress += dt / r.totalFlightDuration;
+          const t = Math.min(r.flightProgress, 1);
+
+          // 前半段加入波浪形悬念冲刺（前期大家互相交替领先，中后期拉开差距）
+          // 当 t < 0.65 时，不同飞机有明显的节奏起伏
+          const suspenseWave = Math.sin(t * Math.PI * r.surgeFreq + r.surgePhase) * Math.sin(t * Math.PI) * 0.14;
+          const smoothEase = t < 0.5
+            ? 2 * t * t
+            : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+          let effectiveProgress = Math.max(0, Math.min(1, smoothEase + suspenseWave * (1 - t)));
+          if (t >= 1) effectiveProgress = 1;
+
+          // 当前世界 X 坐标与实时奖金
+          const prevX = r.worldX;
+          r.worldX = START_X + (r.targetWorldX - START_X) * effectiveProgress;
+          r.currentAmount = Math.round(r.targetPrize.amount * effectiveProgress);
+
+          // 高度包络线：起飞爬升 -> 高空巡航 -> 接近目标机场时平滑俯冲降落
+          if (t < 0.16) {
+            // 起飞拉升
+            const p = t / 0.16;
+            r.altitude = Math.sin(p * (Math.PI / 2)) * 52;
+            r.pitch = -0.22 * (1 - p * 0.6);
+          } else if (t > 0.84) {
+            // 降落进近
+            const p = (t - 0.84) / 0.16;
+            r.altitude = (1 - p) * 52;
+            r.pitch = 0.16 * Math.sin(p * Math.PI);
+          } else {
+            // 高空巡航 + 轻微气流颠簸
+            const cruiseHover = Math.sin(now * 0.006 + r.laneIndex * 1.7) * 5;
+            r.altitude = 52 + cruiseHover;
+            r.pitch = Math.cos(now * 0.006 + r.laneIndex * 1.7) * 0.03;
+          }
+
+          if (r.worldX > activeLeadWorldX) {
+            activeLeadWorldX = r.worldX;
+          }
+
+          // 尾焰粒子
+          const laneY = getLaneGroundY(H, r.laneIndex) - r.altitude - 18;
+          if (Math.random() < 0.75) {
+            spawnJetExhaust(r.worldX, laneY, r.theme.bodyStripe);
+          }
+
+          // 检查是否到达对应奖项机场并降落
+          if (t >= 1) {
+            r.landed = true;
+            r.worldX = r.targetWorldX;
+            r.currentAmount = r.targetPrize.amount;
+            r.altitude = 0;
+            r.pitch = 0;
+            landedCount++;
+
+            if (!r.landingCelebrated) {
+              r.landingCelebrated = true;
+              sound.playLanding(r.targetPrize.rank - 1);
+              const groundY = getLaneGroundY(H, r.laneIndex);
+              spawnLandingCelebration(r.worldX, groundY, r.targetPrize.color);
+            }
+          }
+        });
+
+        // 摄像机平滑跟随当前仍在飞行的最领先飞机，使其保持在屏幕 58% 左右位置
+        const desiredCamX = Math.max(0, activeLeadWorldX - W * 0.56);
+        cameraWorldX += (desiredCamX - cameraWorldX) * Math.min(1, dt * 4.5);
+
+        // 奖金跳动清脆音效节流
+        if (now - lastTickSoundTime > 95) {
+          lastTickSoundTime = now;
+          const progressRatio = Math.min(1, cameraWorldX / 5500);
+          sound.playTick(progressRatio);
+        }
+
+        // 所有4架飞机都已降落
+        if (landedCount === 4) {
+          stagePhase = 'finished';
+          sound.stopEngine();
+
+          document.getElementById('stage-status-text').textContent = '🎉 全体航班已安全降落！1秒后自动进入最终获奖榜单...';
+          document.getElementById('stage-status-dot').className = 'w-3 h-3 rounded-full bg-amber-400';
+
+          const btnShowRes = document.getElementById('btn-show-results');
+          btnShowRes.classList.remove('hidden');
+
+          // 全部抵达终点降落后等待 1 秒（1000ms），直接自动跳转到最终获奖名单排行榜
+          setTimeout(() => {
+            if (stagePhase === 'finished') {
+              openLeaderboardModal();
+            }
+          }, 1000);
+        }
+      }
+
+      // 3. 更新粒子
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        pt.worldX += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        if (pt.type === 'confetti') {
+          pt.vy += 320 * dt; // 重力
+          pt.rot += pt.vRot * dt;
+        }
+        pt.alpha = Math.max(0, pt.life / pt.maxLife);
+      }
+    }
+
+    /**
+     * 计算 4 条平行航道跑道的地面基准 Y 坐标
+     */
+    function getLaneGroundY(H, laneIndex) {
+      const topMargin = Math.max(105, H * 0.18);
+      const bottomMargin = Math.max(105, H * 0.16);
+      const usableH = H - topMargin - bottomMargin;
+      const step = usableH / 3.3;
+      return topMargin + 48 + laneIndex * step;
+    }
+
+    /**
+     * ============================================================================
+     * 8. Canvas 精细视觉绘制函数群 (天空、机场航站楼、客机、Q版小人、HUD标签)
+     * ============================================================================
+     */
+    function drawScene(W, H, now) {
+      ctx.clearRect(0, 0, W, H);
+
+      // 1. 绘制渐变盛典夜空/高空背景
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, '#070d1f');
+      skyGrad.addColorStop(0.45, '#112244');
+      skyGrad.addColorStop(1, '#1e3a5f');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // 2. 绘制闪烁星辰 (视差滚动)
+      stars.forEach((s) => {
+        const sx = ((s.x - cameraWorldX * 0.08) % W + W) % W;
+        const alpha = 0.35 + 0.45 * Math.sin(now * 0.003 + s.twinkle);
+        ctx.fillStyle = `rgba(254, 240, 138, ${alpha})`;
+        ctx.beginPath();
+        ctx.arc(sx, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 3. 绘制远景云朵 (营造极强速度感)
+      clouds.forEach((c) => {
+        const screenX = c.x - cameraWorldX * c.speedFactor;
+        if (screenX < -180 || screenX > W + 180) return;
+        drawCloud(screenX, c.y, c.scale, c.alpha);
+      });
+
+      // 4. 绘制高空奖金里程标尺线 (每隔 RM 200 一条垂直光柱标尺)
+      for (let amt = 0; amt <= 1600; amt += 200) {
+        const wx = amountToWorldX(amt);
+        const sx = wx - cameraWorldX;
+        if (sx < -100 || sx > W + 100) continue;
+
+        const isAirportMilestone = [800, 1000, 1400, 1600].includes(amt);
+        ctx.save();
+        ctx.strokeStyle = isAirportMilestone
+          ? 'rgba(251, 191, 36, 0.38)'
+          : 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = isAirportMilestone ? 2 : 1;
+        ctx.setLineDash(isAirportMilestone ? [8, 6] : [4, 8]);
+        ctx.beginPath();
+        ctx.moveTo(sx, 72);
+        ctx.lineTo(sx, H - 75);
+        ctx.stroke();
+
+        // 顶部刻度牌
+        ctx.fillStyle = isAirportMilestone ? 'rgba(245, 158, 11, 0.92)' : 'rgba(30, 41, 59, 0.75)';
+        roundRect(ctx, sx - 36, 74, 72, 22, 8, true, false);
+        ctx.fillStyle = isAirportMilestone ? '#0f172a' : '#94a3b8';
+        ctx.font = 'bold 11px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`RM ${amt}`, sx, 89);
+        ctx.restore();
+      }
+
+      // 5. 绘制 4 条平行航道跑道与沿途 4 座奖项降落机场
+      for (let lane = 0; lane < 4; lane++) {
+        const groundY = getLaneGroundY(H, lane);
+        drawRunwayTrack(W, groundY, lane);
+
+        // 在每条跑道上绘制 4 个奖项对应的机场停机坪标识 (RM800, RM1000, RM1400, RM1600)
+        PRIZE_POOL.forEach((prize) => {
+          const airportWorldX = amountToWorldX(prize.amount);
+          const airportScreenX = airportWorldX - cameraWorldX;
+          if (airportScreenX > -160 && airportScreenX < W + 160) {
+            drawAirportTerminal(airportScreenX, groundY, prize, lane === 0);
+          }
+        });
+      }
+
+      // 6. 绘制粒子特效 (尾焰在飞机后方)
+      particles.forEach((pt) => {
+        const sx = pt.worldX - cameraWorldX;
+        if (sx < -50 || sx > W + 50) return;
+        ctx.save();
+        ctx.globalAlpha = pt.alpha;
+        ctx.fillStyle = pt.color;
+        if (pt.type === 'exhaust') {
+          ctx.beginPath();
+          ctx.arc(sx, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.translate(sx, pt.y);
+          ctx.rotate(pt.rot);
+          ctx.fillRect(-pt.size / 2, -pt.size / 2, pt.size, pt.size * 0.6);
+        }
+        ctx.restore();
+      });
+
+      // 7. 绘制 4 架飞机 + 机身姓名/工号/实时RM金额 + 未登机时的Q版小人
+      racers.forEach((r) => {
+        const groundY = getLaneGroundY(H, r.laneIndex);
+        const planeScreenX = r.worldX - cameraWorldX;
+        const planeScreenY = groundY - r.altitude - 18;
+
+        // 绘制地面投影
+        const shadowScale = Math.max(0.45, 1 - r.altitude / 90);
+        ctx.save();
+        ctx.fillStyle = `rgba(0, 0, 0, ${0.38 * shadowScale})`;
+        ctx.beginPath();
+        ctx.ellipse(planeScreenX, groundY + 3, 52 * shadowScale, 7 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 绘制精致喷气客机
+        drawAirplane(planeScreenX, planeScreenY, r);
+
+        // 如果尚未登机，绘制 Q 版小人在停机坪跑向飞机
+        if (!r.boarded) {
+          const personScreenX = r.personX - cameraWorldX;
+          const personScreenY = groundY + r.personOffsetY - 8;
+          drawChibiPassenger(personScreenX, personScreenY, r, now);
+        }
+      });
+    }
+
+    // 绘制云朵
+    function drawCloud(x, y, scale, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = `rgba(226, 232, 240, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.arc(24, -8, 32, 0, Math.PI * 2);
+      ctx.arc(54, -2, 25, 0, Math.PI * 2);
+      ctx.arc(28, 12, 24, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 绘制跑道与航道线
+    function drawRunwayTrack(W, groundY, laneIndex) {
+      ctx.save();
+      // 跑道沥青深色带
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, groundY - 4, W, 14);
+
+      // 跑道上边缘发光线
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, groundY - 4);
+      ctx.lineTo(W, groundY - 4);
+      ctx.stroke();
+
+      // 跑道中央白色虚线 (随 cameraWorldX 向后滚动)
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([22, 26]);
+      ctx.lineDashOffset = cameraWorldX;
+      ctx.beginPath();
+      ctx.moveTo(0, groundY + 3);
+      ctx.lineTo(W, groundY + 3);
+      ctx.stroke();
+
+      // 起点停机位编号牌
+      const startScreenX = START_X - 95 - cameraWorldX;
+      if (startScreenX > -120 && startScreenX < W + 60) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = PLANE_THEMES[laneIndex].bodyMain;
+        roundRect(ctx, startScreenX, groundY - 26, 46, 20, 6, true, false);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 11px Orbitron, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`0${laneIndex + 1}`, startScreenX + 23, groundY - 12);
+      }
+      ctx.restore();
+    }
+
+    // 绘制沿途奖项机场建筑与停机坪路牌
+    function drawAirportTerminal(sx, groundY, prize, showTowerBanner) {
+      ctx.save();
+
+      // 停机坪金色着陆区高亮垫
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+      ctx.fillRect(sx - 55, groundY - 4, 110, 14);
+      ctx.strokeStyle = prize.color;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sx - 55, groundY - 4, 110, 14);
+
+      // 迷你航站楼剪影 (位于跑道后方)
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+      roundRect(ctx, sx + 22, groundY - 34, 42, 30, 4, true, false);
+      // 塔台玻璃窗发光
+      ctx.fillStyle = prize.color;
+      ctx.fillRect(sx + 27, groundY - 28, 32, 6);
+
+      // 只在第一条航道上方或每条跑道旁显示清晰的奖项机场路牌，避免画面杂乱
+      if (showTowerBanner) {
+        const bannerW = 148;
+        const bannerH = 42;
+        const bx = sx - bannerW / 2;
+        const by = groundY - 88;
+
+        // 支撑杆
+        ctx.strokeStyle = prize.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, by + bannerH);
+        ctx.lineTo(sx, groundY - 4);
+        ctx.stroke();
+
+        // 路牌卡片
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+        roundRect(ctx, bx, by, bannerW, bannerH, 10, true, false);
+        ctx.strokeStyle = prize.color;
+        ctx.lineWidth = 2;
+        roundRect(ctx, bx, by, bannerW, bannerH, 10, false, true);
+
+        ctx.fillStyle = prize.color;
+        ctx.font = 'bold 12px "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${prize.badge} ${prize.title}机场`, sx, by + 17);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 14px Orbitron, sans-serif';
+        ctx.fillText(`RM ${prize.amount}`, sx, by + 34);
+      } else {
+        // 其他跑道显示紧凑停机位标签
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+        roundRect(ctx, sx - 42, groundY - 26, 84, 18, 6, true, false);
+        ctx.fillStyle = prize.color;
+        ctx.font = 'bold 10px "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${prize.title} RM${prize.amount}`, sx, groundY - 13);
+      }
+
+      ctx.restore();
+    }
+
+    // 绘制精致喷气式客机及机身上方信息铭牌
+    function drawAirplane(x, y, racer) {
+      const { theme, name, empId, currentAmount, landed, targetPrize, pitch } = racer;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(pitch);
+
+      // 1. 垂直尾翼
+      ctx.fillStyle = theme.tailColor;
+      ctx.beginPath();
+      ctx.moveTo(-48, -4);
+      ctx.lineTo(-64, -28);
+      ctx.lineTo(-42, -28);
+      ctx.lineTo(-28, -4);
+      ctx.closePath();
+      ctx.fill();
+
+      // 2. 后掠主机翼 (远侧)
+      ctx.fillStyle = theme.wingColor;
+      ctx.beginPath();
+      ctx.moveTo(-6, -2);
+      ctx.lineTo(-24, -20);
+      ctx.lineTo(-10, -20);
+      ctx.lineTo(12, -2);
+      ctx.closePath();
+      ctx.fill();
+
+      // 3. 流线型机身主体
+      const bodyGrad = ctx.createLinearGradient(0, -16, 0, 14);
+      bodyGrad.addColorStop(0, '#ffffff');
+      bodyGrad.addColorStop(0.55, '#f1f5f9');
+      bodyGrad.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = bodyGrad;
+
+      ctx.beginPath();
+      ctx.moveTo(-56, 2);
+      ctx.quadraticCurveTo(-52, -14, -18, -14);
+      ctx.lineTo(34, -14);
+      ctx.quadraticCurveTo(64, -13, 72, 2); // 机头流线尖端
+      ctx.quadraticCurveTo(64, 13, 34, 13);
+      ctx.lineTo(-44, 12);
+      ctx.quadraticCurveTo(-56, 10, -56, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4. 机身主题彩绘腰线
+      ctx.fillStyle = theme.bodyMain;
+      ctx.beginPath();
+      ctx.moveTo(-53, 1);
+      ctx.lineTo(66, 1);
+      ctx.lineTo(61, 6);
+      ctx.lineTo(-50, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // 5. 驾驶舱挡风玻璃
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.moveTo(44, -9);
+      ctx.lineTo(56, -4);
+      ctx.lineTo(44, -3);
+      ctx.closePath();
+      ctx.fill();
+
+      // 6. 客舱舷窗 (一排发光小窗)
+      ctx.fillStyle = '#38bdf8';
+      for (let wx = -26; wx <= 30; wx += 9) {
+        ctx.beginPath();
+        ctx.arc(wx, -5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 7. 近侧主机翼与涡轮引擎吊舱
+      ctx.fillStyle = theme.bodyMain;
+      ctx.beginPath();
+      ctx.moveTo(8, 4);
+      ctx.lineTo(-18, 22);
+      ctx.lineTo(-3, 22);
+      ctx.lineTo(22, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      // 引擎吊舱
+      ctx.fillStyle = '#334155';
+      roundRect(ctx, -4, 11, 18, 7, 3, true, false);
+
+      // 8. 机身上打印工号缩写标识
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 8px Orbitron, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(empId, -28, 11);
+
+      ctx.restore();
+
+      // ======================================================================
+      // 9. 机身正上方悬浮数字铭牌（始终保持水平，清晰显示【姓名/工号】和【RM金额】）
+      // ======================================================================
+      ctx.save();
+      const cardW = 176;
+      const cardH = 44;
+      const cx = x - cardW / 2;
+      const cy = y - 66;
+
+      // 连接细线
+      ctx.strokeStyle = landed ? '#fbbf24' : 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, cy + cardH);
+      ctx.lineTo(x, y - 15);
+      ctx.stroke();
+
+      // 铭牌背景框
+      ctx.fillStyle = landed ? 'rgba(24, 24, 27, 0.96)' : 'rgba(15, 23, 42, 0.88)';
+      roundRect(ctx, cx, cy, cardW, cardH, 10, true, false);
+
+      ctx.strokeStyle = landed ? '#fbbf24' : theme.bodyMain;
+      ctx.lineWidth = landed ? 2.5 : 1.5;
+      roundRect(ctx, cx, cy, cardW, cardH, 10, false, true);
+
+      // 第一行：幸运儿姓名 / 工号
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 12px "Noto Sans SC", sans-serif';
+      ctx.textAlign = 'center';
+      const labelStr = `${name} · ${empId}`;
+      ctx.fillText(labelStr.length > 16 ? labelStr.slice(0, 15) + '…' : labelStr, x, cy + 17);
+
+      // 第二行：实时跳动的 RM 奖金金额 (降落后显示奖项徽章)
+      if (landed && targetPrize) {
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '900 14px Orbitron, "Noto Sans SC", sans-serif';
+        ctx.fillText(`${targetPrize.badge} RM ${currentAmount}`, x, cy + 36);
+      } else {
+        ctx.fillStyle = currentAmount > 0 ? '#34d399' : '#94a3b8';
+        ctx.font = '900 14px Orbitron, sans-serif';
+        ctx.fillText(`RM ${currentAmount}`, x, cy + 36);
+      }
+
+      ctx.restore();
+    }
+
+    // 绘制可爱 Q 版小人 (带行李箱与挥手动作)
+    function drawChibiPassenger(x, y, racer, now) {
+      const { theme, walkPhase } = racer;
+      const bounce = stagePhase === 'boarding' ? Math.abs(Math.sin(walkPhase)) * 5 : Math.abs(Math.sin(now * 0.004 + racer.laneIndex)) * 2;
+      const legSwing = stagePhase === 'boarding' ? Math.sin(walkPhase) * 5 : 0;
+
+      ctx.save();
+      ctx.translate(x, y - bounce);
+
+      // 小腿
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-3, 2);
+      ctx.lineTo(-3 - legSwing, 10);
+      ctx.moveTo(3, 2);
+      ctx.lineTo(3 + legSwing, 10);
+      ctx.stroke();
+
+      // 身体衣服
+      ctx.fillStyle = theme.avatarShirt;
+      roundRect(ctx, -6, -9, 12, 12, 4, true, false);
+
+      // 头部 (大头Q版比例)
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.arc(0, -17, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 头发
+      ctx.fillStyle = theme.avatarHair;
+      ctx.beginPath();
+      ctx.arc(0, -19, 8.2, Math.PI, Math.PI * 2);
+      ctx.fill();
+
+      // 眼睛
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(2.5, -17, 1.3, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 迷你金色登机箱
+      ctx.fillStyle = '#f59e0b';
+      roundRect(ctx, -14, -2, 7, 10, 2, true, false);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-10.5, -2);
+      ctx.lineTo(-10.5, -6);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // 圆角矩形辅助绘制
+    function roundRect(ctx, x, y, width, height, radius, fill, stroke) {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      if (fill) ctx.fill();
+      if (stroke) ctx.stroke();
+    }
+
+    /**
+     * ============================================================================
+     * 9. 阶段三：最终获奖名单排行榜 & 全屏五彩纸屑礼花特效
+     * ============================================================================
+     */
+    let confettiAnimId = null;
+
+    function openLeaderboardModal() {
+      sound.playFanfare();
+      const modal = document.getElementById('screen-results');
+      const listEl = document.getElementById('leaderboard-list');
+      modal.classList.remove('hidden');
+
+      // 按奖项 rank 从 1 (大奖 RM1600) 到 4 (四奖 RM800) 排序
+      const sortedWinners = [...racers].sort((a, b) => a.targetPrize.rank - b.targetPrize.rank);
+
+      listEl.innerHTML = '';
+
+      const rankStyles = [
+        {
+          bg: 'bg-gradient-to-r from-amber-500/30 via-yellow-500/20 to-amber-600/25',
+          border: 'border-amber-400 shadow-[0_0_25px_rgba(251,191,36,0.3)]',
+          amountColor: 'text-amber-300',
+          titleBadge: 'bg-amber-400 text-slate-950'
+        },
+        {
+          bg: 'bg-gradient-to-r from-slate-300/20 via-slate-400/15 to-slate-500/20',
+          border: 'border-slate-300/60',
+          amountColor: 'text-white',
+          titleBadge: 'bg-slate-200 text-slate-950'
+        },
+        {
+          bg: 'bg-gradient-to-r from-orange-500/20 via-amber-700/15 to-orange-600/20',
+          border: 'border-orange-400/60',
+          amountColor: 'text-orange-300',
+          titleBadge: 'bg-orange-400 text-slate-950'
+        },
+        {
+          bg: 'bg-gradient-to-r from-sky-500/20 via-blue-600/15 to-sky-600/20',
+          border: 'border-sky-400/50',
+          amountColor: 'text-sky-300',
+          titleBadge: 'bg-sky-400 text-slate-950'
+        }
+      ];
+
+      sortedWinners.forEach((winner, idx) => {
+        const prize = winner.targetPrize;
+        const st = rankStyles[idx] || rankStyles[3];
+
+        const item = document.createElement('div');
+        item.style.animationDelay = `${idx * 0.14}s`;
+        item.className = `rank-card-enter rounded-2xl p-4 md:p-5 ${st.bg} border ${st.border} flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3`;
+
+        item.innerHTML = `
+          <div class="flex items-center gap-3.5 md:gap-4">
+            <div class="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-slate-950/70 border border-white/15 flex items-center justify-center text-2xl md:text-3xl shrink-0 shadow-inner">
+              ${prize.badge}
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2 mb-1">
+                <span class="px-2.5 py-0.5 rounded-md text-xs font-black tracking-wider ${st.titleBadge}">${prize.title}</span>
+                <span class="text-xs text-slate-300 font-medium">${prize.airportName}</span>
+              </div>
+              <div class="flex items-baseline gap-2.5">
+                <span class="text-xl md:text-2xl font-black text-white">${winner.name}</span>
+                <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-700 text-xs font-digital text-amber-300">${winner.empId}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="w-full sm:w-auto flex items-center justify-between sm:justify-end border-t sm:border-t-0 border-white/10 pt-2 sm:pt-0">
+            <span class="text-xs text-slate-400 sm:hidden">获奖奖金</span>
+            <div class="text-right">
+              <div class="text-2xl md:text-3xl font-black font-digital ${st.amountColor} tracking-tight">
+                RM ${prize.amount.toLocaleString()}
+              </div>
+              <div class="text-[11px] text-slate-400 hidden sm:block">${winner.theme.flightNo}</div>
+            </div>
+          </div>
+        `;
+        listEl.appendChild(item);
+      });
+
+      startConfettiEffect();
+    }
+
+    // 五彩纸屑庆祝动画
+    function startConfettiEffect() {
+      const cCanvas = document.getElementById('confetti-canvas');
+      const cCtx = cCanvas.getContext('2d');
+      cCanvas.width = window.innerWidth;
+      cCanvas.height = window.innerHeight;
+
+      const palette = ['#fbbf24', '#f59e0b', '#ef4444', '#38bdf8', '#10b981', '#a855f7', '#ffffff'];
+      const pieces = [];
+      for (let i = 0; i < 140; i++) {
+        pieces.push({
+          x: Math.random() * cCanvas.width,
+          y: Math.random() * cCanvas.height - cCanvas.height,
+          w: 7 + Math.random() * 8,
+          h: 4 + Math.random() * 6,
+          vy: 90 + Math.random() * 160,
+          vx: (Math.random() - 0.5) * 80,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 6,
+          color: palette[i % palette.length]
+        });
+      }
+
+      if (confettiAnimId) cancelAnimationFrame(confettiAnimId);
+      let prev = performance.now();
+
+      function drawConfetti(now) {
+        const dt = Math.min((now - prev) / 1000, 0.05);
+        prev = now;
+
+        cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+
+        pieces.forEach((p) => {
+          p.y += p.vy * dt;
+          p.x += p.vx * dt + Math.sin(now * 0.002 + p.y * 0.01) * 0.6;
+          p.rot += p.vRot * dt;
+
+          if (p.y > cCanvas.height + 20) {
+            p.y = -20;
+            p.x = Math.random() * cCanvas.width;
+          }
+
+          cCtx.save();
+          cCtx.translate(p.x, p.y);
+          cCtx.rotate(p.rot);
+          cCtx.fillStyle = p.color;
+          cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          cCtx.restore();
+        });
+
+        confettiAnimId = requestAnimationFrame(drawConfetti);
+      }
+
+      confettiAnimId = requestAnimationFrame(drawConfetti);
+    }
+
+    function stopConfettiEffect() {
+      if (confettiAnimId) {
+        cancelAnimationFrame(confettiAnimId);
+        confettiAnimId = null;
+      }
+    }
+
+    // 排行榜按钮：再抽一次（保留当前四位名单，重新洗牌）
+    document.getElementById('btn-replay-same').addEventListener('click', () => {
+      sound.playClick();
+      stopConfettiEffect();
+      document.getElementById('screen-results').classList.add('hidden');
+      initFlightStage();
+    });
+
+    // 排行榜按钮：返回修改名单
+    document.getElementById('btn-replay-edit').addEventListener('click', () => {
+      sound.playClick();
+      stopConfettiEffect();
+      sound.stopEngine();
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
+      document.getElementById('screen-results').classList.add('hidden');
+      document.getElementById('screen-stage').classList.add('hidden');
+      document.getElementById('screen-setup').classList.remove('hidden');
+    });
+
+    // 页面加载完成初始化表单
+    window.addEventListener('DOMContentLoaded', () => {
+      renderPassengerInputs();
+    });
+  </script>
+</body>
+</html>
